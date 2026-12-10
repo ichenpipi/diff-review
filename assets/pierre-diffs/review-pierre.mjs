@@ -245,6 +245,7 @@ async function openReview() {
             // 只读取被点击文件的正文。加载时仍可折叠或浏览其他文件。
             loadingFullFiles.add(item.id);
             button.setAttribute('aria-busy', 'true');
+            delete message.dataset.i18n;
             message.textContent = '';
             try {
                 const opening = item.fileDiff === compact;
@@ -270,6 +271,7 @@ async function openReview() {
                 });
                 updateFoldAll();
             } catch {
+                message.dataset.i18n = 'Unable to show full file';
                 message.textContent = text('Unable to show full file');
             } finally {
                 loadingFullFiles.delete(item.id);

@@ -72,9 +72,14 @@ def open_comparison(
         message = result.stderr.decode("utf-8", errors="replace").strip()
         raise ValueError(message or f"Pierre Diffs could not render the patch ({result.returncode}).")
 
-    # 浏览器关闭后报告仍可重新打开，因此保留文件并返回其位置。
-    with tempfile.NamedTemporaryFile(prefix="diff-review-", suffix=".html", delete=False) as report:
-        report.write(result.stdout)
+    # 浏览器关闭后报告仍可重新打开，因此保留文件并返回其位置；写入失败时清理残留文件。
+    report = tempfile.NamedTemporaryFile(prefix="diff-review-", suffix=".html", delete=False)
     path = Path(report.name)
+    try:
+        with report:
+            report.write(result.stdout)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
     opened = webbrowser.open(path.as_uri())
     return {"status": "launched" if opened else "generated", "report": str(path)}

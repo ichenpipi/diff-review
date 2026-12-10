@@ -30,4 +30,4 @@ When the snapshots change, return to the original tab. Use **Refresh** for direc
 - [Command line reference](https://www.scootersoftware.com/v5help/command_line_reference.html)
 - [Folder comparison settings](https://www.scootersoftware.com/v5help/sessiondircomparison.html)
 - [Folder commands](https://www.scootersoftware.com/v5help/commandsdir.html)
-- [File commands](https://www.scootersoftware.com/v5help/commandsfile.html)
+- [Text Compare commands](https://www.scootersoftware.com/v5help/commandstext.html)

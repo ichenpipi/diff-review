@@ -2,11 +2,40 @@
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+
+
+# Git C 风格引号转义映射。
+GIT_CONTROL_ESCAPES = {
+    0x07: b"\\a",
+    0x08: b"\\b",
+    0x09: b"\\t",
+    0x0A: b"\\n",
+    0x0B: b"\\v",
+    0x0C: b"\\f",
+    0x0D: b"\\r",
+    0x22: b'\\"',
+    0x5C: b"\\\\",
+}
+
+
+def git_escape_path(text: str) -> bytes:
+    """
+    按 core.quotePath=false 的 Git C 风格引号规则转义路径，保留非 ASCII 字节原样。
+    """
+    escaped = bytearray()
+    for byte in text.encode("utf-8"):
+        if byte in GIT_CONTROL_ESCAPES:
+            escaped.extend(GIT_CONTROL_ESCAPES[byte])
+        elif byte < 0x20 or byte == 0x7F:
+            escaped.extend(f"\\{byte:03o}".encode("ascii"))
+        else:
+            escaped.append(byte)
+    return bytes(escaped)
 
 
 def strip_snapshot_roots(patch: bytes, paths: tuple[str, str], directories: bool) -> bytes:
@@ -19,9 +48,9 @@ def strip_snapshot_roots(patch: bytes, paths: tuple[str, str], directories: bool
         if root == Path("."):
             roots.append(b"")
         else:
-            # Git 会转义引号、反斜杠和常见控制字符。
-            escaped = json.dumps(root.as_posix(), ensure_ascii=False)[1:-1]
-            roots.append(escaped.encode("utf-8") + b"/")
+            # 避免盘符根路径（如 C:/）拼接出双斜杠。
+            root_posix = root.as_posix().rstrip("/") + "/"
+            roots.append(git_escape_path(root_posix))
 
     before_root, after_root = roots
     path_lines = re.compile(rb"^(?:diff --git |--- |\+\+\+ |Binary files )[^\n]*", re.MULTILINE)
@@ -64,6 +93,9 @@ def create_patch(before: Path, after: Path, *, full_context: bool = False) -> by
     对比两个本地快照，返回 Git 补丁。full_context 为真时包含变更文件的全部上下文。
     相同内容返回空字节串。
     """
+    if shutil.which("git") is None:
+        raise FileNotFoundError("Git is required to compare review snapshots.")
+
     # 使用共同父目录中的相对路径，让网页上的文件名易于辨认。
     try:
         directory = os.path.commonpath((before.parent, after.parent))

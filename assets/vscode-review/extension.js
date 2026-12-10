@@ -9,7 +9,10 @@ async function applyLanguageSettings() {
   const configuration = vscode.workspace.getConfiguration("diffEditor");
   for (const key of ["renderSideBySide", "useInlineViewWhenSpaceIsLimited", "ignoreTrimWhitespace"]) {
     const setting = configuration.inspect(key);
-    for (const languageId of setting.languageIds ?? []) {
+    if (!setting || !Array.isArray(setting.languageIds)) {
+      continue;
+    }
+    for (const languageId of setting.languageIds) {
       const scoped = vscode.workspace.getConfiguration("diffEditor", { languageId });
       if (scoped.get(key) !== setting.workspaceValue) {
         await scoped.update(key, setting.workspaceValue, vscode.ConfigurationTarget.Workspace, true);

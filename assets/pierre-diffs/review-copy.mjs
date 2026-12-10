@@ -53,9 +53,16 @@ export function createCopyPathControl(path, filename) {
         // 重复点击时延后清空提示。失败时保留复制图标，方便重试。
         clearTimeout(resetFeedback);
         setIcon(button, copied ? 'check' : 'copy');
-        message.textContent = copied ? '' : text('Copy failed');
+        if (copied) {
+            delete message.dataset.i18n;
+            message.textContent = '';
+        } else {
+            message.dataset.i18n = 'Copy failed';
+            message.textContent = text('Copy failed');
+        }
         resetFeedback = setTimeout(() => {
             setIcon(button, 'copy');
+            delete message.dataset.i18n;
             message.textContent = '';
         }, 1600);
     });

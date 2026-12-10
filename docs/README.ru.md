@@ -5,8 +5,8 @@
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | Русский
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](../README.md#viewers-and-requirements)
-[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](../README.md#supported-languages)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#просмотрщики-и-требования)
+[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#поддерживаемые-языки)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
 Просматривайте предлагаемые или уже внесённые изменения в полноценном diff-просмотрщике вместо чтения сырых патчей в терминале.

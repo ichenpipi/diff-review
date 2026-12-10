@@ -8,7 +8,7 @@ python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After pat
 
 Requires VS Code 1.96 or later. On Linux, use a non-Snap build of VS Code or use Beyond Compare.
 
-A temporary extension opens the built-in comparison views. For a single file it uses `vscode.diff`. For directories it uses `vscode.changes` to group added, deleted, and modified files in one tab.
+A temporary extension opens the built-in comparison views. For a single file it uses `vscode.diff`. For directories it uses `vscode.changes` to group added, deleted, and modified files in one tab, or returns `no-changes` when the two directories match.
 
 The script checks PATH and common Windows installation locations. Use `--executable "<executable path>"` for a custom installation. On Windows, specify `Code.exe` or the actual VS Code executable. On macOS and Linux, point custom installations at the application executable.
 

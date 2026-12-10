@@ -6,7 +6,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, rmtree
 from tempfile import mkdtemp, TemporaryDirectory
 
 from review_patch import create_patch
@@ -19,11 +19,13 @@ def list_files(snapshot: Path, is_directory: bool) -> dict[str, Path]:
     if not snapshot.exists():
         return {}
     if is_directory and snapshot.is_dir():
-        return {
-            path.relative_to(snapshot).as_posix(): path
-            for path in snapshot.rglob("*")
-            if path.is_file()
-        }
+        files = {}
+        for path in snapshot.rglob("*"):
+            if path.is_symlink() and not path.exists():
+                raise ValueError(f"Broken symbolic link in After snapshot: {path}")
+            if path.is_file():
+                files[path.relative_to(snapshot).as_posix()] = path
+        return files
     if not is_directory and snapshot.is_file():
         return {snapshot.name: snapshot}
     raise ValueError(f"The After snapshot changed file type: {snapshot}")
@@ -54,29 +56,43 @@ def record_after(after: Path) -> Path:
     """
     保存本轮提案的 After 内容，返回供后续检查使用的清单路径。
     """
-    after = after.resolve(strict=True)
+    after = after.expanduser().resolve(strict=True)
     is_directory = after.is_dir()
     files = list_files(after, is_directory)
     review = Path(mkdtemp(prefix="diff-review-after-")).resolve()
 
-    # 从副本计算摘要，使摘要始终对应生成差异时使用的内容。
-    hashes = {}
-    for name, path in files.items():
-        copy = copy_snapshot_file(path, review / "shown", name)
-        hashes[name] = hash_file(copy)
+    # 从副本计算摘要，使摘要始终对应生成差异时使用的内容；写入失败时清理临时目录。
+    try:
+        hashes = {}
+        for name, path in files.items():
+            copy = copy_snapshot_file(path, review / "shown", name)
+            hashes[name] = hash_file(copy)
 
-    manifest = review / "manifest.json"
-    state = {"after": str(after), "is_directory": is_directory, "hashes": hashes}
-    manifest.write_text(json.dumps(state), encoding="utf-8")
-    return manifest
+        manifest = review / "manifest.json"
+        state = {"after": str(after), "is_directory": is_directory, "hashes": hashes}
+        manifest.write_text(json.dumps(state), encoding="utf-8")
+        return manifest
+    except BaseException:
+        rmtree(review, ignore_errors=True)
+        raise
 
 
 def check_after(manifest: Path) -> dict:
     """
     对照清单检查当前 After，返回变更清单和补丁路径。内容一致时跳过补丁生成。
     """
-    # 路径用原始拼写作键，用于识别仅修改文件名大小写的情况。
+    # 校验清单结构，避免损坏或格式错误的 JSON 抛出未捕获异常。
     state = json.loads(manifest.read_text(encoding="utf-8"))
+    if (
+        not isinstance(state, dict) or
+        not isinstance(state.get("after"), str) or
+        not isinstance(state.get("is_directory"), bool) or
+        not isinstance(state.get("hashes"), dict) or
+        not all(isinstance(k, str) and isinstance(v, str) for k, v in state["hashes"].items())
+    ):
+        raise ValueError(f"Invalid review manifest: {manifest}")
+
+    # 路径用原始拼写作键，用于识别仅修改文件名大小写的情况。
     baseline = state["hashes"]
     current = list_files(Path(state["after"]), state["is_directory"])
     added = sorted(current.keys() - baseline.keys())
@@ -124,7 +140,7 @@ def main() -> None:
         if args.action == "record":
             print(record_after(args.path))
         else:
-            print(json.dumps(check_after(args.path.resolve(strict=True))))
+            print(json.dumps(check_after(args.path.expanduser().resolve(strict=True))))
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

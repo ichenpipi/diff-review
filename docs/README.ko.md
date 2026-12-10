@@ -5,8 +5,8 @@
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | 한국어 | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](../README.md#viewers-and-requirements)
-[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](../README.md#supported-languages)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#뷰어-및-요구-사항)
+[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#지원-언어)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
 터미널의 원시 패치 텍스트를 눈으로 훑는 대신 전용 Diff 뷰어에서 제안된 변경 사항이나 완료된 변경 사항을 검토할 수 있는 Agent 스킬입니다.

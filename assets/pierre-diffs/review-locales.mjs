@@ -760,51 +760,48 @@ export function normalizeLanguage(language) {
         return 'en';
     }
 
-    // 统一大小写和分隔符，再按语种和地区规则匹配。
+    // 统一大小写和分隔符，再按 BCP-47 主语种与脚本/地区子标签匹配。
     const normalized = language.trim().replaceAll('_', '-').toLowerCase();
     if (!normalized) {
         return 'en';
     }
-    if (normalized === 'en' || normalized.startsWith('en-')) {
+    const parts = normalized.split('-');
+    const primary = parts[0];
+    const subtags = new Set(parts.slice(1));
+    if (primary === 'en') {
         return 'en';
     }
-    if (
-        normalized === 'zh-tw' ||
-        normalized === 'zh-hk' ||
-        normalized === 'zh-mo' ||
-        normalized === 'zh-hant' ||
-        normalized.startsWith('zh-hant-')
-    ) {
-        return 'zh-TW';
-    }
-    if (
-        normalized === 'zh' ||
-        normalized === 'zh-cn' ||
-        normalized === 'zh-sg' ||
-        normalized === 'zh-hans' ||
-        normalized.startsWith('zh-hans-')
-    ) {
+    if (primary === 'zh') {
+        if (subtags.has('hant')) {
+            return 'zh-TW';
+        }
+        if (subtags.has('hans')) {
+            return 'zh-CN';
+        }
+        if (subtags.has('tw') || subtags.has('hk') || subtags.has('mo')) {
+            return 'zh-TW';
+        }
         return 'zh-CN';
     }
-    if (normalized === 'ja' || normalized === 'jp' || normalized.startsWith('ja-')) {
+    if (primary === 'ja' || primary === 'jp') {
         return 'ja';
     }
-    if (normalized === 'ko' || normalized === 'kr' || normalized.startsWith('ko-')) {
+    if (primary === 'ko' || primary === 'kr') {
         return 'ko';
     }
-    if (normalized === 'es' || normalized.startsWith('es-')) {
+    if (primary === 'es') {
         return 'es';
     }
-    if (normalized === 'fr' || normalized.startsWith('fr-')) {
+    if (primary === 'fr') {
         return 'fr';
     }
-    if (normalized === 'de' || normalized.startsWith('de-')) {
+    if (primary === 'de') {
         return 'de';
     }
-    if (normalized === 'pt' || normalized.startsWith('pt-')) {
+    if (primary === 'pt') {
         return 'pt';
     }
-    if (normalized === 'ru' || normalized.startsWith('ru-')) {
+    if (primary === 'ru') {
         return 'ru';
     }
     return 'en';

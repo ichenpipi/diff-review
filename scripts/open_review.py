@@ -27,8 +27,8 @@ WEB_VIEWERS = {
 VIEWER_ORDER = ("pierre-diffs", "difit", "beyond-compare", "vscode")
 # Pierre Diffs 离线报告支持的规范语言代码。
 SUPPORTED_LANGUAGES = ("en", "zh-CN", "zh-TW", "ja", "ko", "es", "fr", "de", "pt", "ru")
-# 允许的 BCP-47 风格语言标签格式。
-LANGUAGE_TAG_PATTERN = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$")
+# 允许的 BCP-47 风格语言标签格式（含单字符扩展子标签）。
+LANGUAGE_TAG_PATTERN = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$")
 
 
 def normalize_language(raw: str) -> str:
@@ -40,32 +40,33 @@ def normalize_language(raw: str) -> str:
         supported = ", ".join(SUPPORTED_LANGUAGES)
         raise ValueError(f"Unsupported language: {raw!r}. Supported languages: {supported}.")
 
-    # 按常见缩写和地区前缀映射到规范代码。
-    if normalized == "en" or normalized.startswith("en-"):
+    # 按 BCP-47 主语种与脚本/地区子标签映射到规范代码。
+    parts = normalized.split("-")
+    primary = parts[0]
+    subtags = set(parts[1:])
+    if primary == "en":
         return "en"
-    if (
-        normalized in ("zh-tw", "zh-hk", "zh-mo", "zh-hant") or
-        normalized.startswith("zh-hant-")
-    ):
-        return "zh-TW"
-    if (
-        normalized in ("zh", "zh-cn", "zh-sg", "zh-hans") or
-        normalized.startswith("zh-hans-")
-    ):
+    if primary == "zh":
+        if "hant" in subtags:
+            return "zh-TW"
+        if "hans" in subtags:
+            return "zh-CN"
+        if subtags & {"tw", "hk", "mo"}:
+            return "zh-TW"
         return "zh-CN"
-    if normalized in ("ja", "jp") or normalized.startswith("ja-"):
+    if primary in ("ja", "jp"):
         return "ja"
-    if normalized in ("ko", "kr") or normalized.startswith("ko-"):
+    if primary in ("ko", "kr"):
         return "ko"
-    if normalized == "es" or normalized.startswith("es-"):
+    if primary == "es":
         return "es"
-    if normalized == "fr" or normalized.startswith("fr-"):
+    if primary == "fr":
         return "fr"
-    if normalized == "de" or normalized.startswith("de-"):
+    if primary == "de":
         return "de"
-    if normalized == "pt" or normalized.startswith("pt-"):
+    if primary == "pt":
         return "pt"
-    if normalized == "ru" or normalized.startswith("ru-"):
+    if primary == "ru":
         return "ru"
 
     supported = ", ".join(SUPPORTED_LANGUAGES)
@@ -192,7 +193,7 @@ def main() -> None:
     parser.add_argument("--executable", type=Path, help="Path to the desktop viewer executable")
     parser.add_argument(
         "--language",
-        default="en",
+        default=None,
         help="Initial language of the Pierre Diffs report (en, zh-CN, zh-TW, ja, ko, es, fr, de, pt, ru; regional tags normalize automatically)",
     )
     parser.add_argument("--title", default="", help="Review title for supported viewers")
@@ -208,8 +209,31 @@ def main() -> None:
     )
     parser.set_defaults(include_full_files=None)
     args = parser.parse_args()
-    if args.executable is not None and args.viewer not in DESKTOP_VIEWERS:
-        parser.error("--executable requires --viewer beyond-compare or --viewer vscode.")
+
+    # 校验模式与查看器专属参数的组合，避免静默忽略。
+    pierre_only_used = (
+        args.language is not None or
+        args.original_path is not None or
+        args.include_full_files is not None
+    )
+    if args.patch_file is not None:
+        if args.executable is not None or args.title or pierre_only_used:
+            parser.error(
+                "--patch-file cannot be combined with viewer options "
+                "(--executable, --title, --language, --original-path, --include-full-files, --diff-only)."
+            )
+    else:
+        if args.executable is not None and args.viewer not in DESKTOP_VIEWERS:
+            parser.error("--executable requires --viewer beyond-compare or --viewer vscode.")
+        if args.viewer is not None and args.viewer != "pierre-diffs" and pierre_only_used:
+            parser.error(
+                "--language, --original-path, --include-full-files, and --diff-only "
+                "are only supported with --viewer pierre-diffs."
+            )
+        if args.viewer == "difit" and args.title:
+            parser.error("--title is not supported with --viewer difit.")
+
+    language = args.language if args.language is not None else "en"
 
     try:
         # 核对左右快照的路径和类型。
@@ -225,7 +249,7 @@ def main() -> None:
             result = export_patch(before, proposed, args.patch_file)
         else:
             result = open_comparison(
-                args.viewer, args.executable, before, proposed, args.language, args.title, args.original_path,
+                args.viewer, args.executable, before, proposed, language, args.title, args.original_path,
                 include_full_files=args.include_full_files,
             )
         result = {"before": str(before), "proposed": str(proposed), **result}

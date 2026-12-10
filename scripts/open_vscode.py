@@ -77,8 +77,23 @@ def resolve_native_executable(executable: str) -> str:
         app_root = executable_path.parent.parent
         if sys.platform == "darwin":
             contents = app_root.parent.parent
-            info = plistlib.loads((contents / "Info.plist").read_bytes())
-            executable_path = contents / "MacOS" / info["CFBundleExecutable"]
+            plist_path = contents / "Info.plist"
+            if not plist_path.is_file():
+                raise FileNotFoundError(
+                    "The native VS Code executable was not found. Pass its path with --executable."
+                )
+            try:
+                info = plistlib.loads(plist_path.read_bytes())
+            except (OSError, plistlib.InvalidFileException) as error:
+                raise FileNotFoundError(
+                    "The native VS Code executable was not found. Pass its path with --executable."
+                ) from error
+            bundle_executable = info.get("CFBundleExecutable") if isinstance(info, dict) else None
+            if not isinstance(bundle_executable, str) or not bundle_executable:
+                raise FileNotFoundError(
+                    "The native VS Code executable was not found. Pass its path with --executable."
+                )
+            executable_path = contents / "MacOS" / bundle_executable
         else:
             executable_path = app_root / executable_path.name
 
@@ -114,15 +129,18 @@ def launch_review(launch_dir: Path, command: list[str]) -> int:
 
 def remove_review_files(launch_dir: Path) -> None:
     """
-    回收当前审阅生成的临时文件
+    回收当前审阅生成的临时目录，在 Windows 文件句柄短暂占用时自动重试。
     """
-    extension_dir = launch_dir / "extension"
-    for name in ("extension.js", "package.json", "review.json", "result.json"):
-        (extension_dir / name).unlink(missing_ok=True)
-    extension_dir.rmdir()
-    (launch_dir / "review.code-workspace").unlink(missing_ok=True)
-    (launch_dir / "window.wait").unlink(missing_ok=True)
-    launch_dir.rmdir()
+    for attempt in range(20):
+        try:
+            shutil.rmtree(launch_dir)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            if attempt == 19:
+                return
+            time.sleep(0.25)
 
 
 def open_windows_review_host(status_file: Path, executable: Path) -> int | None:
@@ -244,7 +262,7 @@ def open_comparison(executable: str, before: Path, proposed: Path, title: str = 
                 continue
             pairs.append([str(left) if left else None, str(right) if right else None])
         if not pairs:
-            raise ValueError("There are no file differences to open in VS Code.")
+            return {"status": "no-changes"}
     else:
         pairs = [[str(before), str(proposed)]]
 
@@ -253,34 +271,33 @@ def open_comparison(executable: str, before: Path, proposed: Path, title: str = 
 
     # 临时工作区限制设置的作用范围。扩展读取文件列表后打开相应的对比。
     launch_dir = Path(mkdtemp(prefix="diff-review-vscode-"))
-    workspace_file = launch_dir / "review.code-workspace"
-    workspace_file.write_text(
-        json.dumps(
-            {
-                "folders": [],
-                "settings": {
-                    "diffEditor.renderSideBySide": True,
-                    "diffEditor.useInlineViewWhenSpaceIsLimited": False,
-                    "diffEditor.ignoreTrimWhitespace": False,
-                },
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
-    assets = Path(__file__).resolve().parent.parent / "assets" / "vscode-review"
-    extension_dir = launch_dir / "extension"
-    shutil.copytree(assets, extension_dir)
-    (extension_dir / "review.json").write_text(
-        json.dumps({"directory": compare_directory, "pairs": pairs, "title": title}, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    command.extend((str(workspace_file), f"--extensionDevelopmentPath={extension_dir}"))
-
-    # 启动失败时回收已准备的文件，启动后由后台进程负责回收。
     try:
+        workspace_file = launch_dir / "review.code-workspace"
+        workspace_file.write_text(
+            json.dumps(
+                {
+                    "folders": [],
+                    "settings": {
+                        "diffEditor.renderSideBySide": True,
+                        "diffEditor.useInlineViewWhenSpaceIsLimited": False,
+                        "diffEditor.ignoreTrimWhitespace": False,
+                    },
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        assets = Path(__file__).resolve().parent.parent / "assets" / "vscode-review"
+        extension_dir = launch_dir / "extension"
+        shutil.copytree(assets, extension_dir)
+        (extension_dir / "review.json").write_text(
+            json.dumps({"directory": compare_directory, "pairs": pairs, "title": title}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        command.extend((str(workspace_file), f"--extensionDevelopmentPath={extension_dir}"))
         pid = launch_review(launch_dir, command)
-    except OSError:
+    except BaseException:
+        # 启动前或启动失败时回收已准备的临时目录，启动后由后台进程负责回收。
         remove_review_files(launch_dir)
         raise
     return {"pid": pid, "status_file": str(extension_dir / "result.json")}

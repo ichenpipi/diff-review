@@ -90,7 +90,7 @@ def main() -> None:
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
-    print(json.dumps({"pid": process.pid, "before": str(before), "proposed": str(proposed)}, ensure_ascii=False))
+    print(json.dumps({"pid": process.pid, "before": str(before), "proposed": str(proposed)}))
 
 
 if __name__ == "__main__":

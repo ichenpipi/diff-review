@@ -5,8 +5,8 @@
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | Deutsch | [Português](README.pt.md) | [Русский](README.ru.md)
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](../README.md#viewers-and-requirements)
-[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](../README.md#supported-languages)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#viewer-und-voraussetzungen)
+[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#unterstützte-sprachen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
 Prüfe vorgeschlagene oder bereits durchgeführte Änderungen in einem richtigen Diff-Viewer statt in rohen Terminal-Patches.

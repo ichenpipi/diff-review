@@ -72,7 +72,7 @@ Use the viewer the user specifies. For remote or mobile review, prefer Pierre Di
 - Run any bundled viewer that needs no installation according to its guide. Use existing system installations of Beyond Compare, VS Code, Git, Node.js, and npm.
 - If the current viewer is still unavailable, explain why. Try the next eligible viewer only when the user did not specify one.
 
-Pierre Diffs and difit display the Git patch between the snapshots. They identify binary changes by status. The script returns `no-changes` when the snapshots match.
+Pierre Diffs and difit display the Git patch between the snapshots. They identify binary changes by status. Pierre Diffs, difit, and VS Code directory comparisons return `no-changes` when the snapshots match.
 
 After opening a viewer, use its guide to verify the paths and differences. For remote review, attach the Pierre Diffs HTML report if the host supports attachments. Otherwise provide an accessible report path. A `generated` status means the HTML is ready to share. If you cannot provide a report or verify an interactive comparison, explain the limitation and follow the patch export steps below.
 

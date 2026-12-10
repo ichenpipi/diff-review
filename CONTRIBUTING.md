@@ -16,7 +16,7 @@ All 10 built-in languages are defined in `assets/pierre-diffs/review-locales.mjs
 1. Add the canonical BCP-47 language code to `SUPPORTED_LANGUAGES`, `LOADING_LABELS`, `LOAD_ERRORS`, `UI_MESSAGES`, `DIFF_MESSAGES`, and `normalizeLanguage()` in `assets/pierre-diffs/review-locales.mjs`.
 2. Add the corresponding `<option>` element to `#report-language` in `assets/pierre-diffs/review-pierre.html`.
 3. Add the language code and regional aliases to `SUPPORTED_LANGUAGES` and `normalize_language()` in `scripts/open_review.py`.
-4. Update the language list in `SKILL.md`, `references/pierre-diffs.md`, and `README.md`, and add a localized README under `docs/README.<lang>.md`.
+4. Update the language list in `SKILL.md`, `references/pierre-diffs.md`, `references/pierre-diffs.zh-CN.md`, `README.md`, and the language switchers / supported language lists across `docs/README.*.md`, and add a localized README under `docs/README.<lang>.md`.
 
 ## Verifying Changes Locally
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 
@@ -18,9 +19,11 @@ def resolve_node(minimum: tuple[int, int]) -> str:
     # 用本机实际解析到的可执行文件检查版本。
     result = subprocess.run([node, "--version"], capture_output=True, text=True, check=False)
     version = result.stdout.strip()
-    if result.returncode != 0 or not version:
+    match = re.match(r"^v?(\d+)\.(\d+)", version)
+    if result.returncode != 0 or match is None:
         raise ValueError(f"{required} Could not determine the installed version.")
-    if tuple(int(part) for part in version.lstrip("v").split(".")[:2]) < minimum:
+    parsed = (int(match.group(1)), int(match.group(2)))
+    if parsed < minimum:
         raise ValueError(f"{required} Found {version}.")
 
     return node

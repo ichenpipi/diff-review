@@ -8,7 +8,7 @@ python -B "<技能目录>/scripts/open_review.py" "<Before 路径>" "<After 路�
 
 VS Code 审阅要求 1.96 或更高版本。Linux Snap 版不支持单文件和目录审阅。Linux 可使用非 Snap 版 VS Code 或 Beyond Compare。
 
-临时扩展使用内置命令打开对比。单文件使用 `vscode.diff`。目录使用 `vscode.changes`，把新增、删除和修改集中显示在一个标签页。
+临时扩展使用内置命令打开对比。单文件使用 `vscode.diff`。目录使用 `vscode.changes`，把新增、删除和修改集中显示在一个标签页；两个目录内容一致时直接返回 `no-changes`。
 
 脚本从 PATH 和 Windows 常见安装位置查找 VS Code。自定义安装可传 `--executable "<可执行文件路径>"`。Windows 上指定 `Code.exe` 或实际的 VS Code 可执行文件。macOS 或 Linux 若使用自定义启动脚本，请将该参数指向 VS Code 应用本体。
 

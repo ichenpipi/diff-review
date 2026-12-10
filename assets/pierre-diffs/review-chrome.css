@@ -200,7 +200,6 @@ button, select { font: inherit; }
 .theme-link { justify-content: flex-start; }
 .theme-link svg:last-child { margin-inline-start: auto; rotate: -90deg; }
 .theme-back { justify-content: flex-start; }
-.theme-back svg { rotate: 90deg; }
 #theme-choices { max-block-size: min(18rem, 44dvb); overflow: auto; overscroll-behavior: contain; }
 .theme-option span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme-option[aria-pressed="true"] { background: var(--surface-selected); }
