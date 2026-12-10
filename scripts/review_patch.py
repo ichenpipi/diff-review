@@ -108,10 +108,10 @@ def create_patch(before: Path, after: Path, *, full_context: bool = False) -> by
         directory = None
         paths = (before.as_posix(), after.as_posix())
 
-    # 保留空白差异和改名，避免调用 Git 配置中的外部查看器。
+    # 保留空白差异和改名，避免受用户 Git 配置（如 diff.suppressBlankEmpty）或外部查看器影响。
     command = [
-        "git", "-c", "core.quotePath=false", "-c", "core.autocrlf=false", "diff", "--no-index",
-        "--no-ext-diff", "--no-textconv", "--no-color", "--find-renames",
+        "git", "-c", "core.quotePath=false", "-c", "core.autocrlf=false", "-c", "diff.suppressBlankEmpty=false",
+        "diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--find-renames",
         # 在路径前缀加制表符，让 Git 对路径统一加引号。输出前移除标记。
         "--src-prefix=a/\t", "--dst-prefix=b/\t",
     ]

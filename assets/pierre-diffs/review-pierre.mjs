@@ -141,7 +141,7 @@ async function openReview() {
      * @param {Event} event 进入焦点或按下指针的事件
      */
     function stopHeaderFocus(event) {
-        if (!event.target.closest('button.file-fold, button.file-full-toggle')) {
+        if (!(event.target instanceof Element) || !event.target.closest('button.file-fold, button.file-full-toggle')) {
             headerFocusObserver.disconnect();
         }
     }

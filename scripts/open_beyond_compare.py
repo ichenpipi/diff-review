@@ -27,7 +27,7 @@ def resolve_executable(explicit_path: Path | None) -> str:
         install_roots = [
             Path(os.environ[name])
             for name in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")
-            if name in os.environ
+            if os.environ.get(name)
         ]
         local_app_data = os.environ.get("LOCALAPPDATA")
         if local_app_data:

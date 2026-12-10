@@ -85,13 +85,13 @@ def resolve_viewer(viewer: str, explicit_path: Path | None) -> str:
     return WEB_VIEWERS[viewer].resolve_executable()
 
 
-def select_viewer() -> tuple[str, str]:
+def select_viewer(candidates: tuple[str, ...] = VIEWER_ORDER) -> tuple[str, str]:
     """
-    返回顺序查找到的第一个可用查看器和可执行文件。
+    从候选查看器中返回顺序查找到的第一个可用查看器和可执行文件。
     """
     # 这里只检查查看器是否可用。选中后，启动错误由调用方报告。
     failures = []
-    for viewer in VIEWER_ORDER:
+    for viewer in candidates:
         try:
             executable = resolve_viewer(viewer, None)
         except (OSError, ValueError) as error:
@@ -111,19 +111,27 @@ def open_comparison(
     title: str = "",
     original_path: Path | None = None,
     include_full_files: bool | None = None,
+    *,
+    require_pierre: bool = False,
 ) -> dict:
     """
     打开对比并返回核验信息。include_full_files 控制 Pierre Diffs 的离线全文。
     传 None 时按体积自动选择，传 True 时包含全部，传 False 时只显示差异。
     """
-    # 规范化语言参数，确保非法语言代码尽早暴露。
+    # 规范化语言参数并压平标题，确保非法语言代码尽早暴露且自动选择只考虑支持所需特性的查看器。
     language = normalize_language(language)
+    title = " ".join(title.split())
 
     if requested is None:
-        viewer, executable = select_viewer()
+        if require_pierre or original_path is not None or include_full_files is not None:
+            candidates: tuple[str, ...] = ("pierre-diffs",)
+        elif title:
+            candidates = tuple(name for name in VIEWER_ORDER if name != "difit")
+        else:
+            candidates = VIEWER_ORDER
+        viewer, executable = select_viewer(candidates)
     else:
         viewer, executable = requested, None
-
 
     # 显式指定网页查看器时，快照一致可直接返回，无需启动查看器。
     patch = None
@@ -135,8 +143,6 @@ def open_comparison(
     if executable is None:
         executable = resolve_viewer(viewer, explicit_path)
 
-    # 将标题压成单行。空标题使用查看器原有文案。
-    title = " ".join(title.split())
     # 只启动选中的查看器。启动错误直接返回给调用方。
     if viewer == "pierre-diffs":
         full_patch = None
@@ -251,6 +257,7 @@ def main() -> None:
             result = open_comparison(
                 args.viewer, args.executable, before, proposed, language, args.title, args.original_path,
                 include_full_files=args.include_full_files,
+                require_pierre=pierre_only_used,
             )
         result = {"before": str(before), "proposed": str(proposed), **result}
     except (OSError, ValueError) as error:

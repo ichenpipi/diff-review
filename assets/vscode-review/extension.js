@@ -22,6 +22,17 @@ async function applyLanguageSettings() {
 }
 
 /**
+ * 原子写入扩展状态文件，避免外部轮询读到半截 JSON。
+ * @param {string} resultPath 目标结果文件路径
+ * @param {object} payload 要写入的结果对象
+ */
+function writeResult(resultPath, payload) {
+  const tempPath = resultPath + ".tmp";
+  fs.writeFileSync(tempPath, JSON.stringify(payload));
+  fs.renameSync(tempPath, resultPath);
+}
+
+/**
  * VS Code 启动后打开本次单文件或目录 Diff
  */
 async function activate() {
@@ -57,17 +68,17 @@ async function activate() {
           : tab?.label === title
       );
       if (opened) {
-        fs.writeFileSync(resultPath, JSON.stringify({
+        writeResult(resultPath, {
           status: "opened", title: tab.label, requested: pairs.length, paired,
           host_pid: process.platform === "win32" ? process.ppid : undefined,
-        }));
+        });
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     throw new Error("The native Diff tab could not be verified.");
   } catch (error) {
-    fs.writeFileSync(resultPath, JSON.stringify({ status: "error", message: String(error) }));
+    writeResult(resultPath, { status: "error", message: String(error) });
   }
 }
 

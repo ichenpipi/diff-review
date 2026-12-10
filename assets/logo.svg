@@ -29,7 +29,7 @@
       <stop offset="55%" stop-color="#2563EB"/>
       <stop offset="100%" stop-color="#4338CA"/>
     </linearGradient>
-    <filter id="shadow" x="10" y="18" width="108" height="96" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <filter id="shadow" x="0" y="0" width="128" height="128" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
       <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#020617" flood-opacity="0.4"/>
     </filter>
   </defs>

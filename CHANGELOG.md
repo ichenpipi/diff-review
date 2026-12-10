@@ -18,9 +18,9 @@ All notable changes to `diff-review` are documented in this file.
 
 ### Fixed
 
-- **Git availability and Windows cross-drive patch stripping**: `review_patch.create_patch()` now reports missing Git cleanly, strips Windows drive-root paths without doubling slashes, and escapes control characters per Git C-quoting rules.
-- **Cross-platform launcher and snapshot robustness**: hardened `open_vscode.py` macOS wrapper resolution and Windows retry cleanup, added `~` expansion, manifest validation, and broken-symlink detection to `review_after.py`, cleaned up partial temp outputs on write failures, hardened Node version parsing, and fixed the broken Beyond Compare help link in `references/beyond-compare.md`.
-- **Dynamic error message re-translation**: active copy/full-file error messages in Pierre Diffs now re-translate when switching languages.
+- **Git availability and Windows cross-drive patch stripping**: `review_patch.create_patch()` now reports missing Git cleanly, overrides `diff.suppressBlankEmpty=false`, strips Windows drive-root paths without doubling slashes, and escapes control characters per Git C-quoting rules.
+- **Cross-platform launcher and snapshot robustness**: hardened `open_vscode.py` macOS wrapper resolution, atomic `result.json` writes, broken-symlink checks, and Windows read-only/retry cleanup; restricted automatic viewer fallback to viewers that support requested options; ignored empty `ProgramFiles*` environment variables; added `~` expansion, manifest validation, and broken-symlink detection to `review_after.py`; cleaned up partial temp outputs on write failures; hardened Node version parsing; and fixed the broken Beyond Compare help link in `references/beyond-compare.md`.
+- **Pierre Diffs accessibility and dynamic error re-translation**: added `aria-describedby` to theme-picker buttons, guarded `stopHeaderFocus` against non-`Element` targets, and ensured active copy/full-file error messages re-translate when switching languages.
 
 ## [1.0.0] - 2026-11-29
 

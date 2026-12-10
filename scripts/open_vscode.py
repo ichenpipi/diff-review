@@ -8,6 +8,7 @@ import os
 import plistlib
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 from tempfile import mkdtemp
@@ -44,7 +45,7 @@ def resolve_executable(explicit_path: Path | None) -> str:
         roots = [
             Path(os.environ[name])
             for name in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)")
-            if name in os.environ
+            if os.environ.get(name)
         ]
         local_app_data = os.environ.get("LOCALAPPDATA")
         if local_app_data:
@@ -127,13 +128,21 @@ def launch_review(launch_dir: Path, command: list[str]) -> int:
     return result["pid"]
 
 
+def handle_remove_readonly(func, path: str, _exc_info) -> None:
+    """
+    在删除只读临时文件失败时清除只读位并重试一次。
+    """
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
 def remove_review_files(launch_dir: Path) -> None:
     """
     回收当前审阅生成的临时目录，在 Windows 文件句柄短暂占用时自动重试。
     """
     for attempt in range(20):
         try:
-            shutil.rmtree(launch_dir)
+            shutil.rmtree(launch_dir, onerror=handle_remove_readonly)
             return
         except FileNotFoundError:
             return
@@ -147,11 +156,14 @@ def open_windows_review_host(status_file: Path, executable: Path) -> int | None:
     """
     获取与审阅查看器匹配的 Windows 主进程句柄，由调用方关闭。
     """
-    # 扩展打开标签页后才报告主进程 PID，读取时状态文件可能还未写完。
+    # 扩展打开标签页后才报告主进程 PID，读取时状态文件可能尚未写完或短暂被占用。
     try:
-        host_pid = json.loads(status_file.read_text(encoding="utf-8")).get("host_pid")
-    except (FileNotFoundError, json.JSONDecodeError):
+        payload = json.loads(status_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
         return None
+    if not isinstance(payload, dict):
+        return None
+    host_pid = payload.get("host_pid")
     if not isinstance(host_pid, int) or host_pid <= 0:
         return None
 
@@ -211,9 +223,8 @@ def wait_for_review_window(launch_dir: Path, command: list[str]) -> None:
     finally:
         if host_handle is not None:
             _winapi.CloseHandle(host_handle)
-
-    # 快照位于调用方提供的路径，交由调用方管理。
-    remove_review_files(launch_dir)
+        # 快照位于调用方提供的路径，这里仅回收本次启动的临时目录。
+        remove_review_files(launch_dir)
 
 
 def ensure_supported_installation(executable: str) -> None:
@@ -244,16 +255,19 @@ def open_comparison(executable: str, before: Path, proposed: Path, title: str = 
     compare_directory = before.is_dir()
     if compare_directory:
         # 字符串键保留相对路径的大小写，仅改大小写的文件分列在两侧。
-        before_files = {
-            path.relative_to(before).as_posix(): path
-            for path in before.rglob("*")
-            if path.is_file()
-        }
-        proposed_files = {
-            path.relative_to(proposed).as_posix(): path
-            for path in proposed.rglob("*")
-            if path.is_file()
-        }
+        before_files = {}
+        for path in before.rglob("*"):
+            if path.is_symlink() and not path.exists():
+                raise ValueError(f"Broken symbolic link in Before snapshot: {path}")
+            if path.is_file():
+                before_files[path.relative_to(before).as_posix()] = path
+
+        proposed_files = {}
+        for path in proposed.rglob("*"):
+            if path.is_symlink() and not path.exists():
+                raise ValueError(f"Broken symbolic link in After snapshot: {path}")
+            if path.is_file():
+                proposed_files[path.relative_to(proposed).as_posix()] = path
         pairs = []
         for relative_path in sorted(before_files.keys() | proposed_files.keys()):
             left = before_files.get(relative_path)
@@ -289,7 +303,7 @@ def open_comparison(executable: str, before: Path, proposed: Path, title: str = 
         )
         assets = Path(__file__).resolve().parent.parent / "assets" / "vscode-review"
         extension_dir = launch_dir / "extension"
-        shutil.copytree(assets, extension_dir)
+        shutil.copytree(assets, extension_dir, copy_function=shutil.copyfile)
         (extension_dir / "review.json").write_text(
             json.dumps({"directory": compare_directory, "pairs": pairs, "title": title}, ensure_ascii=False),
             encoding="utf-8",
