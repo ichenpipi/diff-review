@@ -128,29 +128,48 @@ def launch_review(launch_dir: Path, command: list[str]) -> int:
     return result["pid"]
 
 
-def handle_remove_readonly(func, path: str, _exc_info) -> None:
+def make_tree_writable(root: Path) -> None:
     """
-    在删除只读临时文件或目录失败时补充所有者写权限并重试一次。
+    为临时目录树补充所有者写权限，确保跨平台回收只读文件与只读目录。
     """
-    if os.path.isdir(path):
-        os.chmod(path, stat.S_IRWXU)
-    else:
-        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
-    func(path)
+    if not root.exists() and not root.is_symlink():
+        return
+    if root.is_dir() and not root.is_symlink():
+        try:
+            os.chmod(root, stat.S_IRWXU)
+        except OSError:
+            pass
+        for current_root, dir_names, file_names in os.walk(root):
+            current_path = Path(current_root)
+            for dir_name in dir_names:
+                dir_path = current_path / dir_name
+                if not dir_path.is_symlink():
+                    try:
+                        os.chmod(dir_path, stat.S_IRWXU)
+                    except OSError:
+                        pass
+            for file_name in file_names:
+                file_path = current_path / file_name
+                if not file_path.is_symlink():
+                    try:
+                        os.chmod(file_path, stat.S_IRUSR | stat.S_IWUSR)
+                    except OSError:
+                        pass
+    elif not root.is_symlink():
+        try:
+            os.chmod(root, stat.S_IRUSR | stat.S_IWUSR)
+        except OSError:
+            pass
 
 
 def remove_review_files(launch_dir: Path) -> None:
     """
     回收当前审阅生成的临时目录，在 Windows 文件句柄短暂占用时自动重试。
     """
-    rmtree_kwargs = (
-        {"onexc": handle_remove_readonly}
-        if sys.version_info >= (3, 12)
-        else {"onerror": handle_remove_readonly}
-    )
     for attempt in range(20):
         try:
-            shutil.rmtree(launch_dir, **rmtree_kwargs)
+            make_tree_writable(launch_dir)
+            shutil.rmtree(launch_dir)
             return
         except FileNotFoundError:
             return

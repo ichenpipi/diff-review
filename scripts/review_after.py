@@ -5,11 +5,40 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 from shutil import copyfile, rmtree
 from tempfile import mkdtemp, TemporaryDirectory
 
 from review_patch import create_patch
+
+
+def resolve_actual_filename(path: Path) -> str:
+    """
+    返回单个文件在父目录中的真实磁盘文件名，以在 Windows 和 macOS 上识别仅改大小写的重命名。
+    """
+    try:
+        with os.scandir(path.parent) as entries:
+            entry_list = list(entries)
+    except OSError:
+        return path.name
+
+    # 文件名拼写完全一致时直接返回，避免受同目录硬链接干扰。
+    for entry in entry_list:
+        if entry.name == path.name:
+            return entry.name
+
+    # 拼写不同但忽略大小写一致且指向同一文件时，返回磁盘上的实际拼写。
+    target_folded = path.name.casefold()
+    for entry in entry_list:
+        if entry.name.casefold() != target_folded:
+            continue
+        try:
+            if os.path.samefile(entry.path, path):
+                return entry.name
+        except OSError:
+            continue
+    return path.name
 
 
 def list_files(snapshot: Path, is_directory: bool) -> dict[str, Path]:
@@ -29,9 +58,9 @@ def list_files(snapshot: Path, is_directory: bool) -> dict[str, Path]:
                 files[path.relative_to(snapshot).as_posix()] = path
         return files
     if not is_directory and snapshot.is_file():
-        # 解析磁盘上的真实拼写，以在 Windows/macOS 上识别单文件仅改大小写的重命名。
-        resolved = snapshot.resolve()
-        return {resolved.name: resolved}
+        # 从父目录条目读取磁盘真实拼写，兼容 Windows（NTFS）与 macOS（APFS/HFS+）。
+        actual_name = resolve_actual_filename(snapshot)
+        return {actual_name: snapshot.parent / actual_name}
     raise ValueError(f"The After snapshot changed file type: {snapshot}")
 
 

@@ -19,7 +19,7 @@ All notable changes to `diff-review` are documented in this file.
 ### Fixed
 
 - Isolated `review_patch.create_patch()` from `.gitattributes`, global/system Git config, and inherited `GIT_*` environment variables, reported missing Git clearly, handled files named `-` and non-UTF-8 POSIX paths, prevented double slashes when stripping Windows drive-root paths, and escaped control characters using Git C-quoting rules.
-- Fixed `open_vscode.py` macOS wrapper resolution, added atomic `result.json` writes with Windows lock retries, checked for broken symlinks, cleared read-only permissions when removing temporary directories on POSIX and Windows, and added Python 3.12+ `shutil.rmtree(..., onexc=...)` support.
+- Fixed `open_vscode.py` macOS wrapper resolution, added atomic `result.json` writes with Windows lock retries, checked for broken symlinks, and made temporary directory cleanup restore owner write permissions recursively before removal across POSIX and Windows.
 - Restricted automatic viewer fallback in `open_review.py` to viewers that support the requested options, mapped `webbrowser.open()` errors to `status: "generated"`, ignored empty `ProgramFiles*` environment variables, cleaned up partial temp files on write failures, tightened Node version parsing, and fixed the dead Beyond Compare help link in `references/beyond-compare.md`.
 - Added `~` path expansion, manifest validation, single-file case-only rename detection, and broken-symlink checks to `review_after.py`.
 - Added `aria-describedby` to Pierre Diffs theme-picker buttons, guarded `stopHeaderFocus` against non-`Element` targets, and made active copy and full-file error messages re-translate when switching languages.

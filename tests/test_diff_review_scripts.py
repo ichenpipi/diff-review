@@ -369,7 +369,8 @@ class DiffReviewScriptsTestCase(unittest.TestCase):
             warnings.simplefilter("always", DeprecationWarning)
             open_vscode.remove_review_files(ro_dir)
         self.assertFalse(ro_dir.exists())
-        self.assertEqual(len(caught), 0, f"Unexpected deprecation warnings: {caught}")
+        warning_details = [f"{w.category.__name__}: {w.message}" for w in caught]
+        self.assertEqual(warning_details, [], f"Unexpected deprecation warnings: {warning_details}")
 
         # macOS 上位于普通 bin/ 下的 #! 包装脚本应报清晰错误而非原始 '/Info.plist'。
         fake_bin = self.workspace / "usr" / "local" / "bin"
