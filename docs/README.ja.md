@@ -4,6 +4,7 @@
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | 日本語 | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
+[![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 [![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#ビューアと動作要件)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#対応言語)
@@ -121,12 +122,21 @@ diff-review/
 ├── docs/                       # 多言語 README（9 言語）
 ├── references/                 # ビューア別ガイド（EN + zh-CN）
 ├── scripts/                    # Python 3.8+ 起動・スナップショット検証・パッチ生成スクリプト
+├── tests/                      # Python・ドキュメント・Pierre Diffs 自動テスト
 └── assets/
     ├── logo.svg / logo.png     # スキルアイコン
     ├── pierre-diffs/           # オフライン HTML テンプレート・UI・多言語データ・ライセンス
     ├── difit/                  # difit 用 npm マニフェストとロックファイル
     └── vscode-review/          # 一時的な VS Code Diff/Changes 拡張機能
 ```
+
+## テストの実行
+
+```sh
+python -B -m unittest discover -s tests -v
+```
+
+Pierre Diffs の Node.js レンダリングテストも含める場合は、先に `npm ci --ignore-scripts --prefix assets/pierre-diffs` を実行してください。
 
 ## ライセンス
 

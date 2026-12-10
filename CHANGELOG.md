@@ -9,7 +9,7 @@ All notable changes to `diff-review` are documented in this file.
 - Added 10-language support (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`) for Pierre Diffs reports across CLI `--language` normalization, HTML loading/error states, UI chrome, and `@pierre/diffs` ICU plural messages (`assets/pierre-diffs/review-locales.mjs`).
 - Moved `README.zh-CN.md` to `docs/README.zh-CN.md` and added localized READMEs for `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, and `ru`.
 - Added redesigned skill icons (`assets/logo.svg` and 256px transparent `assets/logo.png`) and updated `assets/pierre-diffs/review-mark.svg` to match.
-- Added `.gitattributes`, `CHANGELOG.md`, `CONTRIBUTING.md`, and `SKILL.md` frontmatter metadata (`compatibility`, `metadata.author`, `metadata.version`).
+- Added `.gitattributes`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SKILL.md` frontmatter metadata (`compatibility`, `metadata.author`, `metadata.version`), a cross-platform `tests/` suite, and `.github/workflows/test.yml` CI.
 
 ### Changed
 

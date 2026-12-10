@@ -4,6 +4,7 @@
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | Español | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
+[![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 [![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#visores-y-requisitos)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#idiomas-admitidos)
@@ -121,12 +122,21 @@ diff-review/
 ├── docs/                       # READMEs localizados (9 idiomas)
 ├── references/                 # Guías por visor (EN + zh-CN)
 ├── scripts/                    # Scripts Python 3.8+ de lanzamiento, instantáneas y parches
+├── tests/                      # Pruebas automáticas de Python, documentación y Pierre Diffs
 └── assets/
     ├── logo.svg / logo.png     # Iconos de la skill
     ├── pierre-diffs/           # Plantilla HTML sin conexión, UI, idiomas y licencias
     ├── difit/                  # Manifiesto npm y lockfile de difit
     └── vscode-review/          # Extensión temporal de diff/changes para VS Code
 ```
+
+## Ejecutar pruebas
+
+```sh
+python -B -m unittest discover -s tests -v
+```
+
+Para incluir las pruebas de renderizado con Node.js de Pierre Diffs, ejecuta primero `npm ci --ignore-scripts --prefix assets/pierre-diffs`.
 
 ## Licencia
 

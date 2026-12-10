@@ -4,6 +4,7 @@
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | 繁體中文 | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
+[![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 [![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#檢視器與環境需求)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#支援語言)
@@ -121,12 +122,21 @@ diff-review/
 ├── docs/                       # 多語言 README（9 種語言）
 ├── references/                 # 各檢視器指南（EN + zh-CN）
 ├── scripts/                    # Python 3.8+ 啟動、快照檢查與補丁腳本
+├── tests/                      # Python、文件連結與 Pierre Diffs 自動化測試
 └── assets/
     ├── logo.svg / logo.png     # 技能圖示資源
     ├── pierre-diffs/           # 離線 HTML 報告範本、介面、語系與授權聲明
     ├── difit/                  # difit npm 清單與鎖定檔
     └── vscode-review/          # 暫存 VS Code Diff/Changes 擴充套件
 ```
+
+## 執行測試
+
+```sh
+python -B -m unittest discover -s tests -v
+```
+
+若要同時執行 Pierre Diffs 的 Node.js 渲染與多語言測試，請先執行 `npm ci --ignore-scripts --prefix assets/pierre-diffs`。
 
 ## 授權條款
 

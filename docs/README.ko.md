@@ -4,6 +4,7 @@
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | 한국어 | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
+[![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 [![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#뷰어-및-요구-사항)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#지원-언어)
@@ -121,12 +122,21 @@ diff-review/
 ├── docs/                       # 다국어 README (9개 언어)
 ├── references/                 # 뷰어별 가이드 (EN + zh-CN)
 ├── scripts/                    # Python 3.8+ 실행·스냅샷 검증·패치 스크립트
+├── tests/                      # Python·문서·Pierre Diffs 자동 테스트
 └── assets/
     ├── logo.svg / logo.png     # 스킬 아이콘 에셋
     ├── pierre-diffs/           # 오프라인 HTML 템플릿·UI·다국어·라이선스
     ├── difit/                  # difit npm 매니페스트 및 락파일
     └── vscode-review/          # 임시 VS Code Diff/Changes 확장
 ```
+
+## 테스트 실행
+
+```sh
+python -B -m unittest discover -s tests -v
+```
+
+Pierre Diffs의 Node.js 렌더링 테스트까지 함께 실행하려면 먼저 `npm ci --ignore-scripts --prefix assets/pierre-diffs`를 실행하세요.
 
 ## 라이선스
 

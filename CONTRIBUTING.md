@@ -20,11 +20,17 @@ All 10 built-in languages are defined in `assets/pierre-diffs/review-locales.mjs
 
 ## Verifying changes locally
 
-1. Install web viewer dependencies if needed:
+1. Install web viewer dependencies if you want to run the Pierre Diffs rendering and locale tests:
 
    ```sh
    npm ci --ignore-scripts --prefix assets/pierre-diffs
    ```
 
-2. Run `scripts/open_review.py` and `scripts/review_after.py` against temporary snapshots to confirm diff generation, full-file embedding, language switching, and patch export.
+2. Run the automated test suite:
+
+   ```sh
+   python -B -m unittest discover -s tests -v
+   ```
+
+   Use `python3` on macOS/Linux if `python` is not mapped to Python 3. Set `DIFF_REVIEW_REQUIRE_PIERRE=1` to fail instead of skipping if Pierre Diffs npm dependencies are missing.
 3. Make sure `node_modules/` and `__pycache__/` are not committed before opening a pull request.

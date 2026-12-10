@@ -1,0 +1,258 @@
+"""
+Pierre Diffs 10 语言渲染、图标资产、VS Code 扩展语法与文档链接测试套件。
+
+文档、图标与 HTML 语言选项校验仅依赖 Python 标准库；
+涉及 Node.js 与 @pierre/diffs 渲染的测试在已安装依赖时执行（设置
+DIFF_REVIEW_REQUIRE_PIERRE=1 时强制要求依赖就绪）。
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import webbrowser
+import xml.etree.ElementTree as ET
+
+
+# 仓库根目录与脚本目录绝对路径。
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import open_pierre_diffs  # noqa: E402
+import open_review  # noqa: E402
+import review_patch  # noqa: E402
+
+
+def github_slug(heading: str) -> str:
+    """
+    按 GitHub Markdown 规则将标题文本转换为锚点标识。
+    """
+    slug = heading.strip().lower()
+    slug = re.sub(r"`([^`]*)`", r"\1", slug)
+    slug = re.sub(r"[^\w\s-]", "", slug, flags=re.UNICODE)
+    slug = re.sub(r"\s+", "-", slug)
+    return slug
+
+
+class DocsAndAssetsTestCase(unittest.TestCase):
+    """
+    校验多语言文档链接与锚点、图标资产格式以及 HTML 语言下拉列表一致性。
+    """
+
+    def test_all_10_readmes_links_and_anchors(self) -> None:
+        """
+        验证仓库内全部 Markdown 文件的相对路径链接与同/跨文件标题锚点均有效。
+        """
+        expected_docs = (
+            "README.zh-CN.md",
+            "README.zh-TW.md",
+            "README.ja.md",
+            "README.ko.md",
+            "README.es.md",
+            "README.fr.md",
+            "README.de.md",
+            "README.pt.md",
+            "README.ru.md",
+        )
+        for name in expected_docs:
+            self.assertTrue((REPO_ROOT / "docs" / name).is_file(), f"Missing docs/{name}")
+
+        # 收集仓库内所有需要校验的 Markdown 文档及其标题锚点。
+        md_files = [
+            REPO_ROOT / "README.md",
+            REPO_ROOT / "SKILL.md",
+            REPO_ROOT / "CHANGELOG.md",
+            REPO_ROOT / "CONTRIBUTING.md",
+            *sorted((REPO_ROOT / "docs").glob("*.md")),
+            *sorted((REPO_ROOT / "references").glob("*.md")),
+        ]
+        headings_by_file: dict[Path, set[str]] = {}
+        heading_re = re.compile(r"^#{1,6}\s+(.+)$", re.MULTILINE)
+        for md_path in md_files:
+            content = md_path.read_text(encoding="utf-8")
+            headings_by_file[md_path.resolve()] = {github_slug(h) for h in heading_re.findall(content)}
+
+        # 逐文件校验相对路径和锚点，忽略外部 URL 与邮件链接。
+        link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+        img_re = re.compile(r'<img\s+[^>]*src="([^"]+)"')
+        broken: list[tuple[str, str, str]] = []
+        for md_path in md_files:
+            content = md_path.read_text(encoding="utf-8")
+            targets = link_re.findall(content) + img_re.findall(content)
+            for target in targets:
+                if target.startswith(("http://", "https://", "mailto:")):
+                    continue
+                if target.startswith("#"):
+                    if target[1:] not in headings_by_file[md_path.resolve()]:
+                        broken.append((str(md_path.relative_to(REPO_ROOT)), target, "missing local anchor"))
+                    continue
+                if "#" in target:
+                    path_part, anchor = target.split("#", 1)
+                else:
+                    path_part, anchor = target, None
+                resolved = (md_path.parent / path_part).resolve()
+                if not resolved.exists():
+                    broken.append((str(md_path.relative_to(REPO_ROOT)), target, "missing file"))
+                elif anchor is not None and resolved in headings_by_file and anchor not in headings_by_file[resolved]:
+                    broken.append((str(md_path.relative_to(REPO_ROOT)), target, "missing target anchor"))
+
+        self.assertEqual(broken, [], f"Broken links/anchors: {broken}")
+
+    def test_icons_and_html_language_options(self) -> None:
+        """
+        验证 SVG 图标格式、256x256 PNG 尺寸以及 HTML 语言选项与 Python 列表一致。
+        """
+        # 校验三份核心 SVG 为合法 XML。
+        for rel in (
+            "assets/logo.svg",
+            "assets/pierre-diffs/review-mark.svg",
+            "assets/pierre-diffs/review-icons.svg",
+        ):
+            svg_path = REPO_ROOT / rel
+            self.assertTrue(svg_path.is_file(), f"Missing {rel}")
+            ET.fromstring(svg_path.read_text(encoding="utf-8"))
+
+        # 校验 logo.png 为 256x256 的 PNG 图像。
+        png_bytes = (REPO_ROOT / "assets" / "logo.png").read_bytes()
+        self.assertEqual(png_bytes[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = struct.unpack(">II", png_bytes[16:24])
+        self.assertEqual((width, height), (256, 256))
+
+        # 校验 review-pierre.html 中的语言下拉项与 SUPPORTED_LANGUAGES 一致。
+        html = (REPO_ROOT / "assets" / "pierre-diffs" / "review-pierre.html").read_text(encoding="utf-8")
+        select_match = re.search(r'<select id="report-language"[^>]*>(.*?)</select>', html, re.DOTALL)
+        self.assertIsNotNone(select_match)
+        assert select_match is not None
+        options = tuple(re.findall(r'<option value="([^"]+)">', select_match.group(1)))
+        self.assertEqual(options, open_review.SUPPORTED_LANGUAGES)
+
+
+class PierreDiffsAndExtensionTestCase(unittest.TestCase):
+    """
+    校验 VS Code 扩展语法、Pierre Diffs 10 语言包一致性以及离线 HTML 端到端生成。
+    """
+
+    def _require_pierre_node(self) -> str:
+        """
+        返回可用的 Node.js 22+ 路径；未安装 Pierre Diffs 依赖时按环境变量决定跳过或失败。
+        """
+        try:
+            return open_pierre_diffs.resolve_executable()
+        except (FileNotFoundError, ValueError) as error:
+            if os.environ.get("DIFF_REVIEW_REQUIRE_PIERRE") == "1":
+                self.fail(f"Pierre Diffs environment required but unavailable: {error}")
+            self.skipTest(str(error))
+            raise AssertionError("unreachable")
+
+    def test_vscode_extension_syntax(self) -> None:
+        """
+        验证 assets/vscode-review/extension.js 通过 Node.js 语法检查。
+        """
+        node = self._require_pierre_node()
+        extension_js = REPO_ROOT / "assets" / "vscode-review" / "extension.js"
+        proc = subprocess.run([node, "--check", str(extension_js)], capture_output=True, text=True, check=False)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_all_10_locales_parity_and_icu_compilation(self) -> None:
+        """
+        验证 10 种语言包键集合完全对齐，且全部 ICU 复数模板均可通过 @pierre/diffs 编译。
+        """
+        node = self._require_pierre_node()
+        check_script = (
+            "import('./assets/pierre-diffs/review-locales.mjs').then(async (m) => {"
+            "  const { i18n } = await import('./assets/pierre-diffs/node_modules/@pierre/diffs/dist/index.js');"
+            "  const uiKeys = Object.keys(m.UI_MESSAGES['zh-CN']).sort();"
+            "  const diffKeys = Object.keys(m.DIFF_MESSAGES['zh-CN']).sort();"
+            "  for (const lang of m.SUPPORTED_LANGUAGES) {"
+            "    if (!m.LOADING_LABELS[lang] || !m.LOAD_ERRORS[lang]) throw new Error('Missing boot copy: ' + lang);"
+            "    if (lang === 'en') continue;"
+            "    if (JSON.stringify(Object.keys(m.UI_MESSAGES[lang]).sort()) !== JSON.stringify(uiKeys)) {"
+            "      throw new Error('UI_MESSAGES mismatch: ' + lang);"
+            "    }"
+            "    if (JSON.stringify(Object.keys(m.DIFF_MESSAGES[lang]).sort()) !== JSON.stringify(diffKeys)) {"
+            "      throw new Error('DIFF_MESSAGES mismatch: ' + lang);"
+            "    }"
+            "    i18n.set({ locale: lang, messages: m.DIFF_MESSAGES[lang] });"
+            "    for (const c of [0, 1, 2, 5, 21]) {"
+            "      if (!i18n.t('unmodifiedLines', { count: c })) throw new Error('Empty unmodifiedLines: ' + lang);"
+            "      if (!i18n.t('searchResultCount', { count: c })) throw new Error('Empty searchResultCount: ' + lang);"
+            "    }"
+            "    if (!i18n.t('searchResultPosition', { index: 1, count: 3 })) {"
+            "      throw new Error('Empty searchResultPosition: ' + lang);"
+            "    }"
+            "  }"
+            "}).catch((err) => { console.error(err); process.exit(1); });"
+        )
+        proc = subprocess.run(
+            [node, "--input-type=module", "-e", check_script],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_pierre_diffs_renders_all_10_languages_and_handles_browser_error(self) -> None:
+        """
+        验证 Pierre Diffs 在 10 种语言下均可生成完整离线 HTML，且浏览器启动异常时降级返回 generated。
+        """
+        node = self._require_pierre_node()
+        with tempfile.TemporaryDirectory(prefix="diff-review-pierre-test-") as tmp:
+            root = Path(tmp)
+            before = root / "before"
+            after = root / "after"
+            before.mkdir()
+            after.mkdir()
+            (before / "app.js").write_bytes(b"console.log('old');\n\nconsole.log('tail');\n")
+            (after / "app.js").write_bytes(b"console.log('new');\n\nconsole.log('tail');\n")
+            diff_patch = review_patch.create_patch(before, after)
+            full_patch = review_patch.create_patch(before, after, full_context=True)
+
+            generated_reports: list[Path] = []
+            try:
+                # 逐语种渲染离线报告并核对关键结构与转义。
+                for lang in open_review.SUPPORTED_LANGUAGES:
+                    with patch("webbrowser.open", return_value=False):
+                        result = open_pierre_diffs.open_comparison(
+                            node,
+                            diff_patch,
+                            lang,
+                            "Check <Title> & More",
+                            original_path=root / "orig",
+                            directory=True,
+                            full_patch=full_patch,
+                            limit_full_files=True,
+                        )
+                    self.assertEqual(result["status"], "generated")
+                    report_path = Path(result["report"])
+                    generated_reports.append(report_path)
+                    html = report_path.read_text(encoding="utf-8")
+                    self.assertIn(f'<html lang="{lang}">', html)
+                    self.assertIn("Diff Review - Check &lt;Title&gt; &amp; More", html)
+                    self.assertIn("Content-Security-Policy", html)
+                    self.assertIn('id="review-data"', html)
+                    self.assertIn('id="viewer-bundle"', html)
+
+                # webbrowser.open 抛出异常时仍安全返回 generated 与有效报告路径。
+                with patch("webbrowser.open", side_effect=webbrowser.Error("no browser")):
+                    fallback = open_pierre_diffs.open_comparison(node, diff_patch, "en")
+                self.assertEqual(fallback["status"], "generated")
+                fallback_path = Path(fallback["report"])
+                generated_reports.append(fallback_path)
+                self.assertTrue(fallback_path.is_file())
+            finally:
+                for report_path in generated_reports:
+                    report_path.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
