@@ -28,7 +28,7 @@ async function activate() {
     await applyLanguageSettings();
 
     // 单文件保留原生 Diff，目录用 Changes 编辑器表示缺少一侧的文件。
-    const title = (reviewTitle || (directory ? "Diff 审阅" : path.basename(pairs[0][1]))) + "（Before ↔ After）";
+    const title = (reviewTitle || (directory ? "Diff Review" : path.basename(pairs[0][1]))) + " (Before ↔ After)";
     if (directory) {
       const resources = pairs.map(([before, proposed]) => [
         vscode.Uri.file(proposed || before),

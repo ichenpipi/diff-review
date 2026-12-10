@@ -1,39 +1,62 @@
+<img src="assets/logo.svg" alt="diff-review logo" width="72" height="72">
+
 # diff-review
 
-English | [简体中文](README.zh-CN.md)
+English | [简体中文](docs/README.zh-CN.md) | [繁體中文](docs/README.zh-TW.md) | [日本語](docs/README.ja.md) | [한국어](docs/README.ko.md) | [Español](docs/README.es.md) | [Français](docs/README.fr.md) | [Deutsch](docs/README.de.md) | [Português](docs/README.pt.md) | [Русский](docs/README.ru.md)
 
-Review proposed or completed changes, or compare two versions of a file or directory.
+[![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#viewers-and-requirements)
+[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#supported-languages)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-## Quick start
+Review proposed or completed changes in a real diff viewer instead of squinting at raw terminal patches.
+
+`diff-review` prepares verifiable `Before` and `After` snapshots, opens them in your preferred viewer (offline HTML via Pierre Diffs, local web UI via difit, Beyond Compare, or VS Code), and detects any edits you make to `After` before the agent applies the approved changes.
+
+## Why Use It?
+
+Reviewing multi-file agent edits inside a chat window makes it easy to miss whitespace shifts, case-only renames, or unintended deletions.
+
+`diff-review` addresses three common review headaches:
+
+1. **Isolated `Before` and `After` snapshots**: Stages proposed edits in temporary snapshots so your working tree stays untouched until you approve.
+2. **Detects manual edits during review**: Records a manifest of `After` before displaying the diff (`review_after.py record` / `check`) so the agent spots any edits you made in the viewer before applying changes.
+3. **Works locally or offline on any device**: Generates a self-contained single-file HTML report (Pierre Diffs) that opens offline on desktop or mobile browsers, launches `difit`, Beyond Compare, or VS Code on desktop, or exports a standard Git patch when no viewer is available.
+
+## Quick Start
 
 Run this command from your project directory. The [Agent Skills CLI](https://github.com/vercel-labs/skills#install-a-skill) requires Node.js 22.20 or later.
 
 ```sh
+# Project scope
 npx skills add https://github.com/ichenpipi/diff-review --skill diff-review
+
+# Global scope
+npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
 ```
 
-After installation, try this in a new session.
+After installation, try this in a new session:
 
 > Use diff-review to show me the proposed changes. Wait for my approval before applying them.
 
-### Installation instructions for agents
+### Installation Instructions for Agents
 
 1. Identify the target project and client. Install at project scope unless the user specifies another scope.
-2. If the destination already has a copy, check its contents and source first. Run the following command from the target project. Replace `<client-id>` with the target client ID, such as `codex`. Add `--global` if the user requests a user-level installation.
+2. If the destination already has a copy, check its contents and source first. Run the following command from the target project, replacing `<client-id>` with the target client ID (such as `codex`). Add `--global` for a user-level installation.
 
    ```sh
    npx skills add https://github.com/ichenpipi/diff-review --skill diff-review --agent "<client-id>" --yes
    ```
 
 3. For a manual installation, copy the complete skill directory using the [manual installation steps](#manual-installation).
-4. Check the installed path and confirm it includes `SKILL.md`, `LICENSE`, `scripts/`, `references/`, and `assets/`. Follow [Verify your installation](#verify-your-installation) in a new session, then report the installed path and verification result.
+4. Check the installed path and confirm it includes `SKILL.md`, `LICENSE`, `scripts/`, `references/`, and `assets/`. Follow [Verify Your Installation](#verify-your-installation) in a new session, then report the installed path and verification result.
 
-### Manual installation
+### Manual Installation
 
-Download the repository source. Copy the extracted files into a `diff-review` directory in a skill location supported by your client. Keep `SKILL.md`, `LICENSE`, `scripts/`, `references/`, and `assets/` together. The skill follows the [Agent Skills specification](https://agentskills.io/specification).
+Download the repository source and copy the extracted files into a `diff-review` directory supported by your client. Keep `SKILL.md`, `LICENSE`, `scripts/`, `references/`, and `assets/` together. The skill follows the [Agent Skills specification](https://agentskills.io/specification).
 
 | Client | Project skill directory |
-| --- | --- |
+| :--- | :--- |
 | Codex, Cursor, Gemini CLI, OpenCode, GitHub Copilot CLI, Antigravity | `.agents/skills/diff-review/` |
 | Claude Code | `.claude/skills/diff-review/` |
 | GitHub Copilot in VS Code | `.github/skills/diff-review/` |
@@ -43,46 +66,74 @@ Download the repository source. Copy the extracted files into a `diff-review` di
 | Qwen Code | `.qwen/skills/diff-review/` |
 | Trae | `.trae/skills/diff-review/` |
 
-For other clients and user-level installation, see your client's skill documentation. [Client directory reference](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) · [VS Code skill locations](https://code.visualstudio.com/docs/agent-customization/agent-skills#skill-locations)
+For other clients and user-level installation paths, see your client's skill documentation: [Client directory reference](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) · [VS Code skill locations](https://code.visualstudio.com/docs/agent-customization/agent-skills#skill-locations)
 
-## Viewers and requirements
+### Verify Your Installation
 
-The skill scripts require Python 3.8 or later. Use `python3` or `py -3` in place of `python` where appropriate.
+Open a new session in your client and ask it to use `diff-review` to compare two files with different contents. Confirm that the client loads the skill and displays the expected differences for the files you named.
 
-| Viewer or output | Additional requirements |
-| --- | --- |
-| [Pierre Diffs](references/pierre-diffs.md) | Git, Node.js 22 or later, and npm. A browser opens the offline HTML report. |
-| [difit](references/difit.md) | Git, Node.js 22.12 or later, npm, and a browser that can reach the local server |
-| [Beyond Compare](references/beyond-compare.md) | Installed Beyond Compare and a desktop session |
-| [VS Code](references/vscode.md) | Installed VS Code 1.96 or later and a desktop session. Use a non-Snap build on Linux. |
-| [Patch export](SKILL.md#export-a-patch-without-a-viewer) | Git |
+## Viewers and Requirements
 
-To set up a web viewer in advance, run the npm command in its guide from the skill directory. If dependencies are missing, the agent follows the guide and retries the viewer. The skill uses the applications and runtimes already installed on your system.
+The Python scripts require Python 3.8 or later with standard library modules only. Substitute `python3` or `py -3` where needed on your system.
 
-## Verify your installation
+| Viewer or output | `--viewer` | Additional requirements |
+| :--- | :--- | :--- |
+| [Pierre Diffs](references/pierre-diffs.md) | `pierre-diffs` | Git, Node.js 22+, and npm. Opens a single-file offline HTML report in your browser. |
+| [difit](references/difit.md) | `difit` | Git, Node.js 22.12+, npm, and a browser that can reach `127.0.0.1`. |
+| [Beyond Compare](references/beyond-compare.md) | `beyond-compare` | Installed Beyond Compare and a desktop session. |
+| [VS Code](references/vscode.md) | `vscode` | Installed VS Code 1.96+ and a desktop session (use a non-Snap build on Linux). |
+| [Patch export](SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
 
-Open a new session in your client. Ask it to use `diff-review` to compare two files with different contents. Check that the client loads the skill and shows the expected differences for the files you named.
+To pre-install a web viewer's npm packages, run the `npm ci` command in its guide from the skill directory. If packages are missing at runtime, the agent follows the guide and retries the viewer. Desktop viewers and runtimes are detected from your existing system installations.
 
-## Share a review
+## Supported Languages
 
-For an offline review, ask for a Pierre Diffs HTML report. The reviewer can open it in a phone or desktop browser.
+Both the documentation and the Pierre Diffs offline HTML report support 10 languages:
+
+`en` (default), `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`
+
+Pass `--language <code>` when generating a Pierre Diffs report, or switch languages directly inside the report's display settings menu. Common aliases and regional tags (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `ko-KR`, `pt-BR`, `en-GB`, etc.) normalize automatically.
+
+## Share a Review
+
+For offline or mobile review, ask for a Pierre Diffs HTML report:
 
 > Use diff-review to compare `before.txt` and `after.txt` and generate an offline HTML report.
 
-Before sharing the HTML, check what it contains. The report may include full copies of changed files. Use `--diff-only` to keep just the diff and its usual context. Passing `--original-path` writes the local project path into the report. See the [Pierre Diffs guide](references/pierre-diffs.md) for the limits on full-file context.
+Before sharing the HTML file, check what it includes:
 
-If you need a Git patch, pass the two snapshot paths and write the patch to a new file outside them.
+- By default, the report embeds full copies of the smallest changed files (up to 1 MiB of full-file context within a 4 MiB total budget). Pass `--diff-only` to include only the diff and its usual context, or `--include-full-files` to embed all changed text files.
+- Passing `--original-path` enables copying original absolute paths, which writes that local path into the HTML file.
+- See the [Pierre Diffs guide](references/pierre-diffs.md) for all controls and full-file limits.
+
+To export a standard Git patch instead, write it to a new file outside both snapshots:
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
 ```
 
-The script reports the patch path as JSON. Check the patch or attach it from the agent if your client supports file downloads. See [SKILL.md](SKILL.md) for the full review workflow.
+The script returns the patch path as JSON. See [SKILL.md](SKILL.md) for the complete agent workflow.
+
+## Repository Layout
+
+```text
+diff-review/
+├── SKILL.md                    # Agent skill instructions
+├── README.md                   # English documentation
+├── docs/                       # Localized READMEs (9 languages)
+├── references/                 # Viewer-specific guides (EN + zh-CN)
+├── scripts/                    # Python 3.8+ launcher, snapshot, and patch scripts
+└── assets/
+    ├── logo.svg / logo.png     # Skill icon assets
+    ├── pierre-diffs/           # Offline HTML report template, UI, locales, and licenses
+    ├── difit/                  # difit npm manifest and lockfile
+    └── vscode-review/          # Temporary VS Code diff/changes extension
+```
 
 ## License
 
 The original project code and documentation are available under the [MIT License](LICENSE). Third-party components retain their own licenses.
 
-## Third-party notices
+## Third-Party Notices
 
-The Pierre Diffs viewer includes [Pierre assets](assets/pierre-diffs/LICENSE-pierre.txt) and [Geist fonts](assets/pierre-diffs/LICENSE-geist.txt). See the [bundled dependency sources](assets/pierre-diffs/licenses/README.md) for third-party notices and grammar source files. When sharing a report, provide the applicable notices separately and tell recipients how to obtain the corresponding MPL-licensed grammar sources.
+The Pierre Diffs viewer includes [Pierre assets](assets/pierre-diffs/LICENSE-pierre.txt) and [Geist fonts](assets/pierre-diffs/LICENSE-geist.txt). See [bundled dependency sources](assets/pierre-diffs/licenses/README.md) for third-party notices and MPL-licensed grammar source files. When sharing an HTML report, provide the applicable notices separately and tell recipients how to obtain any corresponding MPL-licensed grammar sources.

@@ -1,0 +1,139 @@
+<img src="../assets/logo.svg" alt="diff-review logo" width="72" height="72">
+
+# diff-review
+
+[English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | Português | [Русский](README.ru.md)
+
+[![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](../README.md#viewers-and-requirements)
+[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](../README.md#supported-languages)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
+
+Revise alterações propostas ou concluídas em um visualizador de diffs dedicado em vez de decifrar patches brutos no terminal.
+
+`diff-review` prepara snapshots verificáveis de `Before` e `After`, abre-os no visualizador de sua preferência (HTML offline com Pierre Diffs, interface web local com difit, Beyond Compare ou VS Code) e detecta qualquer edição manual feita em `After` antes de o agente aplicar as mudanças aprovadas.
+
+## Por que usar?
+
+Revisar edições de vários arquivos diretamente na janela de chat facilita deixar passar diferenças de espaços em branco, renomeações apenas de maiúsculas/minúsculas ou exclusões acidentais.
+
+`diff-review` resolve três problemas comuns:
+
+1. **Snapshots `Before` e `After` isolados**: coloca as alterações propostas em snapshots temporários para manter sua árvore de trabalho intacta até a aprovação.
+2. **Detecta edições manuais durante a revisão**: registra um manifesto de `After` antes de exibir o diff (`review_after.py record` / `check`), permitindo que o agente identifique ajustes feitos por você no visualizador antes de aplicar a proposta.
+3. **Funciona localmente ou offline em qualquer dispositivo**: gera um relatório HTML offline autocontido em arquivo único (Pierre Diffs) que abre em navegadores desktop ou móveis, inicia difit, Beyond Compare ou VS Code no desktop, ou exporta um patch Git padrão quando não há visualizador disponível.
+
+## Início rápido
+
+Execute este comando no diretório do seu projeto. A [Agent Skills CLI](https://github.com/vercel-labs/skills#install-a-skill) requer Node.js 22.20 ou posterior.
+
+```sh
+# Escopo de projeto
+npx skills add https://github.com/ichenpipi/diff-review --skill diff-review
+
+# Escopo global
+npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
+```
+
+Após a instalação, teste isto em uma nova sessão:
+
+> Use diff-review para me mostrar as alterações propostas. Aguarde minha aprovação antes de aplicá-las.
+
+### Instruções de instalação para agentes
+
+1. Identifique o projeto e o cliente de destino. Instale no escopo de projeto, a menos que o usuário solicite outro escopo.
+2. Se o destino já tiver uma cópia, verifique primeiro o conteúdo e a origem. Execute o comando abaixo no projeto de destino, substituindo `<client-id>` pelo identificador do cliente (por exemplo, `codex`). Adicione `--global` para instalação em nível de usuário.
+
+   ```sh
+   npx skills add https://github.com/ichenpipi/diff-review --skill diff-review --agent "<client-id>" --yes
+   ```
+
+3. Para instalação manual, copie o diretório completo da skill conforme [Instalação manual](#instalação-manual).
+4. Verifique se o caminho instalado contém `SKILL.md`, `LICENSE`, `scripts/`, `references/` e `assets/`. Siga [Verificar a instalação](#verificar-a-instalação) em uma nova sessão e informe o caminho instalado e o resultado.
+
+### Instalação manual
+
+Baixe o código-fonte do repositório e copie os arquivos extraídos para um diretório `diff-review` compatível com o seu cliente. Mantenha `SKILL.md`, `LICENSE`, `scripts/`, `references/` e `assets/` juntos. Esta skill segue a [especificação Agent Skills](https://agentskills.io/specification).
+
+| Cliente | Diretório de skills do projeto |
+| :--- | :--- |
+| Codex, Cursor, Gemini CLI, OpenCode, GitHub Copilot CLI, Antigravity | `.agents/skills/diff-review/` |
+| Claude Code | `.claude/skills/diff-review/` |
+| GitHub Copilot no VS Code | `.github/skills/diff-review/` |
+| Cline | `.cline/skills/diff-review/` |
+| Windsurf | `.windsurf/skills/diff-review/` |
+| OpenClaw | `skills/diff-review/` no workspace do agente |
+| Qwen Code | `.qwen/skills/diff-review/` |
+| Trae | `.trae/skills/diff-review/` |
+
+Para outros clientes e diretórios globais, consulte a documentação do seu cliente: [Referência de diretórios de clientes](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) · [Locais de skills no VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills#skill-locations)
+
+### Verificar a instalação
+
+Abra uma nova sessão no seu cliente e peça para usar `diff-review` na comparação de dois arquivos com conteúdos diferentes. Confirme que o cliente carrega a skill e exibe as diferenças esperadas.
+
+## Visualizadores e requisitos
+
+Os scripts Python exigem apenas Python 3.8 ou posterior com a biblioteca padrão. Use `python3` ou `py -3` no lugar de `python` conforme o seu sistema.
+
+| Visualizador ou saída | `--viewer` | Requisitos adicionais |
+| :--- | :--- | :--- |
+| [Pierre Diffs](../references/pierre-diffs.md) | `pierre-diffs` | Git, Node.js 22+ e npm. Abre um relatório HTML offline em arquivo único no navegador. |
+| [difit](../references/difit.md) | `difit` | Git, Node.js 22.12+, npm e um navegador capaz de acessar `127.0.0.1`. |
+| [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Beyond Compare instalado e sessão desktop. |
+| [VS Code](../references/vscode.md) | `vscode` | VS Code 1.96+ instalado e sessão desktop (use uma versão não Snap no Linux). |
+| [Exportar patch](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
+
+Para pré-instalar os pacotes npm de um visualizador web, execute o comando `npm ci` do respectivo guia no diretório da skill. Se faltarem pacotes durante o uso, o agente segue o guia e tenta novamente. Aplicativos desktop e runtimes são usados a partir das instalações já existentes no sistema.
+
+## Idiomas suportados
+
+Tanto a documentação quanto o relatório HTML offline do Pierre Diffs suportam 10 idiomas:
+
+`en` (padrão), `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`
+
+Passe `--language <code>` ao gerar um relatório Pierre Diffs ou alterne o idioma diretamente no menu de configurações de exibição do relatório. Apelidos e códigos regionais comuns (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `ko-KR`, `pt-BR`, `en-GB`, etc.) são normalizados automaticamente.
+
+## Compartilhar uma revisão
+
+Para revisão offline ou no celular, peça um relatório HTML do Pierre Diffs:
+
+> Use diff-review para comparar `before.txt` e `after.txt` e gerar um relatório HTML offline.
+
+Antes de compartilhar o arquivo HTML, confira o que ele contém:
+
+- Por padrão, o relatório incorpora cópias completas dos menores arquivos alterados (até 1 MiB de contexto completo dentro de um limite total de 4 MiB). Use `--diff-only` para manter apenas o diff e o contexto padrão, ou `--include-full-files` para incorporar todos os arquivos de texto alterados.
+- Passar `--original-path` ativa a cópia dos caminhos absolutos originais, gravando esse caminho local no HTML.
+- Consulte o [guia do Pierre Diffs](../references/pierre-diffs.md) para todos os controles e limites.
+
+Para exportar um patch Git padrão, grave-o em um novo arquivo fora dos dois snapshots:
+
+```sh
+python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
+```
+
+O script retorna o caminho do patch em JSON. Veja [SKILL.md](../SKILL.md) para o fluxo completo do agente.
+
+## Estrutura do repositório
+
+```text
+diff-review/
+├── SKILL.md                    # Instruções da skill para o agente
+├── README.md                   # Documentação em inglês
+├── docs/                       # READMEs traduzidos (9 idiomas)
+├── references/                 # Guias por visualizador (EN + zh-CN)
+├── scripts/                    # Scripts Python 3.8+ de inicialização, snapshots e patches
+└── assets/
+    ├── logo.svg / logo.png     # Ícones da skill
+    ├── pierre-diffs/           # Modelo HTML offline, interface, idiomas e licenças
+    ├── difit/                  # Manifesto npm e lockfile do difit
+    └── vscode-review/          # Extensão temporária de diff/changes para VS Code
+```
+
+## Licença
+
+O código original e a documentação do projeto estão disponíveis sob a [Licença MIT](../LICENSE). Componentes de terceiros mantêm suas próprias licenças.
+
+## Avisos de terceiros
+
+O visualizador Pierre Diffs inclui [recursos Pierre](../assets/pierre-diffs/LICENSE-pierre.txt) e [fontes Geist](../assets/pierre-diffs/LICENSE-geist.txt). Consulte [fontes de dependências empacotadas](../assets/pierre-diffs/licenses/README.md) para avisos de terceiros e arquivos-fonte de gramáticas sob licença MPL. Ao compartilhar um relatório HTML, forneça separadamente os avisos aplicáveis e informe aos destinatários como obter as fontes MPL correspondentes.

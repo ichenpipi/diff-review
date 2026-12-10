@@ -1,0 +1,139 @@
+<img src="../assets/logo.svg" alt="diff-review logo" width="72" height="72">
+
+# diff-review
+
+[English](../README.md) | 简体中文 | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
+
+[![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#查看器与依赖)
+[![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#支持的语言)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
+
+在真正的差异查看器里审阅拟议改动或已完成改动，不用盯着终端里的原始补丁文本逐行核对。
+
+`diff-review` 会把改动整理为可核验的 `Before` 与 `After` 快照，在你习惯的查看器中打开（Pierre Diffs 离线 HTML 报告、difit 本地网页、Beyond Compare 或 VS Code），并在 Agent 应用改动前检查你是否在审阅期间手工修改了 `After`。
+
+## 解决什么问题？
+
+在聊天窗口里直接审阅跨文件改动，很容易漏看缩进与行尾空白变化、仅改大小写的重命名或误删内容。
+
+`diff-review` 主要解决三件事：
+
+1. **隔离 `Before` 与 `After` 快照**：把拟议改动先放进临时快照，正式确认前不碰你的工作区文件。
+2. **识别审阅中的手工编辑**：展示差异前用 `review_after.py record` 记录 `After` 清单，应用前再用 `check` 核对；如果你在查看器里顺手改了 `After`，Agent 会拿到增量补丁再决定怎么合并。
+3. **本地桌面与离线移动端都能用**：支持生成单文件离线 HTML 报告（Pierre Diffs），电脑和手机浏览器都能直接打开；也支持本地启动 difit、Beyond Compare、VS Code，或在无查看器环境导出标准 Git 补丁。
+
+## 快速开始
+
+在项目目录中运行以下命令。[Agent Skills CLI](https://github.com/vercel-labs/skills#install-a-skill) 需要 Node.js 22.20 或更新版本。
+
+```sh
+# 项目级安装
+npx skills add https://github.com/ichenpipi/diff-review --skill diff-review
+
+# 全局安装
+npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
+```
+
+安装后，在新会话中发送下面这条请求：
+
+> 用 diff-review 展示拟议改动，等我确认后再应用。
+
+### 给 Agent 的安装指引
+
+1. 确认目标项目和客户端。用户未指定范围时，使用项目级安装。
+2. 目标位置已有安装时，先核对其内容和来源。在目标项目目录运行以下命令，将 `<客户端标识>` 换成实际标识（例如 `codex`）。用户要求用户级安装时，加上 `--global`。
+
+   ```sh
+   npx skills add https://github.com/ichenpipi/diff-review --skill diff-review --agent "<客户端标识>" --yes
+   ```
+
+3. 需要手动安装时，按[手动安装](#手动安装)复制完整技能目录。
+4. 核对安装路径，确认其中包含 `SKILL.md`、`LICENSE`、`scripts/`、`references/` 和 `assets/`。按[验证安装](#验证安装)在新会话中检查客户端能否加载和使用技能，再报告安装路径和验证结果。
+
+### 手动安装
+
+下载仓库源码，将解压后的文件放入客户端支持的 `diff-review` 技能目录。保持 `SKILL.md`、`LICENSE`、`scripts/`、`references/` 和 `assets/` 在同一目录中。本技能遵循 [Agent Skills 规范](https://agentskills.io/specification)。
+
+| 客户端 | 项目级技能目录 |
+| :--- | :--- |
+| Codex、Cursor、Gemini CLI、OpenCode、GitHub Copilot CLI、Antigravity | `.agents/skills/diff-review/` |
+| Claude Code | `.claude/skills/diff-review/` |
+| VS Code 中的 GitHub Copilot | `.github/skills/diff-review/` |
+| Cline | `.cline/skills/diff-review/` |
+| Windsurf | `.windsurf/skills/diff-review/` |
+| OpenClaw | Agent 工作区内的 `skills/diff-review/` |
+| Qwen Code | `.qwen/skills/diff-review/` |
+| Trae | `.trae/skills/diff-review/` |
+
+其他客户端和用户级安装路径请查阅对应文档：[客户端目录参考](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) · [VS Code 的技能位置](https://code.visualstudio.com/docs/agent-customization/agent-skills#skill-locations)
+
+### 验证安装
+
+在目标客户端开启新会话，请 Agent 用 `diff-review` 比较两份内容不同的文件。确认客户端加载了技能，并显示指定文件及预期差异。
+
+## 查看器与依赖
+
+Python 脚本只需 Python 3.8 或更新版本标准库，不依赖第三方 Python 包。按系统情况可用 `python3` 或 `py -3` 替代 `python`。
+
+| 查看器或输出方式 | `--viewer` | 额外要求 |
+| :--- | :--- | :--- |
+| [Pierre Diffs](../references/pierre-diffs.zh-CN.md) | `pierre-diffs` | Git、Node.js 22+ 与 npm。在浏览器中打开单文件离线 HTML 报告。 |
+| [difit](../references/difit.zh-CN.md) | `difit` | Git、Node.js 22.12+、npm，以及能访问 `127.0.0.1` 的浏览器。 |
+| [Beyond Compare](../references/beyond-compare.zh-CN.md) | `beyond-compare` | 已安装 Beyond Compare，且可访问桌面会话。 |
+| [VS Code](../references/vscode.zh-CN.md) | `vscode` | 已安装 VS Code 1.96+ 且可访问桌面会话（Linux 请使用非 Snap 版）。 |
+| [导出补丁](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git。 |
+
+如需提前安装网页查看器的 npm 依赖，在技能目录运行对应指南里的 `npm ci` 命令。运行时缺少依赖，Agent 会按指南安装后重试。桌面查看器和运行时均使用本机已有安装。
+
+## 支持的语言
+
+文档与 Pierre Diffs 离线 HTML 报告均支持 10 种语言：
+
+`en`（默认）、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`
+
+生成 Pierre Diffs 报告时可通过 `--language <代码>` 指定初始语言，也可以在报告的显示设置菜单里随时切换。`zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`ko-KR`、`pt-BR`、`en-GB` 等常见缩写和地区标签会自动归一化。
+
+## 分享审阅结果
+
+需要发给别人离线或手机端审阅时，可以请求生成 Pierre Diffs HTML 报告：
+
+> 用 diff-review 比较 `before.txt` 和 `after.txt`，生成离线 HTML 报告。
+
+分享 HTML 前，先核对报告里包含的内容：
+
+- 默认从打包后体积最小的文件开始附带全文（全文增量上限 1 MiB，报告总预算 4 MiB）。加 `--diff-only` 可只保留差异及常规上下文，加 `--include-full-files` 可附带所有变更文本文件的全文。
+- 传入 `--original-path` 会启用复制原项目绝对路径功能，同时也会把该本机路径写入 HTML。
+- 完整交互功能和体积限制见 [Pierre Diffs 指南](../references/pierre-diffs.zh-CN.md)。
+
+如需导出标准 Git 补丁，将其写入两份快照之外的新文件：
+
+```sh
+python -B "<技能目录>/scripts/open_review.py" "<Before 路径>" "<After 路径>" --patch-file "review.patch"
+```
+
+脚本以 JSON 返回补丁路径。完整 Agent 审阅流程见 [SKILL.md](../SKILL.md)。
+
+## 仓库目录结构
+
+```text
+diff-review/
+├── SKILL.md                    # Agent 技能主指令
+├── README.md                   # 英文主文档
+├── docs/                       # 多语言 README（9 种语言）
+├── references/                 # 各查看器使用指南（英文 + 简体中文）
+├── scripts/                    # Python 3.8+ 启动、快照校验与补丁脚本
+└── assets/
+    ├── logo.svg / logo.png     # 技能图标资源
+    ├── pierre-diffs/           # 离线 HTML 报告模板、前端界面、多语言与许可声明
+    ├── difit/                  # difit npm 清单与锁文件
+    └── vscode-review/          # 临时 VS Code Diff/Changes 扩展
+```
+
+## 许可证
+
+项目原创代码和文档采用 [MIT 许可证](../LICENSE)。第三方组件继续遵循各自许可证。
+
+## 第三方许可
+
+Pierre Diffs 查看器包含 [Pierre 资源](../assets/pierre-diffs/LICENSE-pierre.txt) 和 [Geist 字体](../assets/pierre-diffs/LICENSE-geist.txt)。第三方许可声明与 MPL 语法源码见[内嵌依赖来源](../assets/pierre-diffs/licenses/README.md)。分享 HTML 报告时，请另附适用的许可声明，并说明如何获取对应的 MPL 语法源码。

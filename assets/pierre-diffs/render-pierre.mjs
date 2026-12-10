@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { getFiletypeFromFileName, parsePatchFiles } from '@pierre/diffs';
 import { bundledLanguagesInfo } from 'shiki/langs';
 import { fullFileKey, parseFilePatch } from './review-full-files.mjs';
+import { LOAD_ERRORS, LOADING_LABELS, normalizeLanguage } from './review-locales.mjs';
 
 /** 离线报告按纯文本显示的语法标识。 */
 const plainTextLanguageIds = new Set([
@@ -117,14 +118,14 @@ const { outputFiles } = await build({
 });
 const bundle = outputFiles[0].contents;
 const compressedBundle = gzipSync(bundle).toString('base64');
-const language = process.argv[2] === 'zh-CN' ? 'zh-CN' : 'en';
+const language = normalizeLanguage(process.argv[2]);
 // 标题来自调用方，只作为 HTML 文本显示。
 const title = process.argv[3];
 const reviewTitle = (title ? 'Diff Review - ' + title : '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
-const loadError = language === 'zh-CN' ? '无法加载离线审阅组件。' : 'Unable to load the offline reviewer.';
+const loadError = LOAD_ERRORS[language];
 const bootstrap = [
     "/** 读取指定的内嵌 gzip 文本。 */",
     "async function readCompressedText(id) {",
@@ -236,7 +237,7 @@ const reportTemplate = template
     .replace('<title>Diff Review - Pierre Diffs</title>', () => '<title>' + (reviewTitle || 'Diff Review - Pierre Diffs') + '</title>')
     .replace('<h1>Diff Review</h1>', () => '<h1>' + (reviewTitle || 'Diff Review') + '</h1>')
     .replace('<html lang="en">', () => '<html lang="' + language + '">')
-    .replace('>Loading...</p>', () => language === 'zh-CN' ? '>正在加载...</p>' : '>Loading...</p>')
+    .replace('>Loading...</p>', () => '>' + LOADING_LABELS[language] + '</p>')
     .replace('<!-- REVIEW_STYLES -->', () => '<style>\n' + fontStyles + '\n' + chromeStyles + '\n</style>')
     .replace('<!-- REVIEW_ICONS -->', () => icons)
     .replace('<!-- REVIEW_CSP -->', () => '<meta http-equiv="Content-Security-Policy" content="' + policy + '">');

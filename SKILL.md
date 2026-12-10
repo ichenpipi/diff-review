@@ -1,6 +1,10 @@
 ---
 name: diff-review
 license: MIT
+compatibility: "Requires Python 3.8+ (standard library only); optional Git, Node.js 22+, Beyond Compare, or VS Code 1.96+ depending on viewer"
+metadata:
+  author: ichenpipi
+  version: "1.1.0"
 description: >-
   Show diffs for human review. Use when asked to see what would change,
   see exactly what changed, compare versions of files or directories,
@@ -88,7 +92,7 @@ If the host supports file attachments, attach the patch. Otherwise share its acc
 | --- | --- |
 | `--title "<review title>"` | Display a title in a supported viewer. Use the title the user gives you. |
 | `--executable "<executable path>"` | Use a specific desktop executable. Pair this with the corresponding `--viewer`. |
-| `--language <language>` | Set the initial language of a Pierre Diffs report. Use `zh-CN` for simplified Chinese or `en` for English. The default is `en`. |
+| `--language <language>` | Set the initial language of a Pierre Diffs report. Supports 10 languages: `en` (default), `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`. Common regional tags and aliases (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `pt-BR`, etc.) normalize automatically. |
 | `--original-path "<original project path>"` | Enable copying original absolute paths in Pierre Diffs. For one file, pass its original path. For a directory, pass the corresponding original directory. |
 | `--include-full-files` | Embed all changed text files in the Pierre Diffs report, bypassing the default full-file size budget. |
 | `--diff-only` | Include the diff and its usual context in Pierre Diffs. |

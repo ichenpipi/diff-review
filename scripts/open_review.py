@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 
 import open_beyond_compare
@@ -24,6 +25,51 @@ WEB_VIEWERS = {
 }
 # 查找顺序与 SKILL.md 的查看器表一致。
 VIEWER_ORDER = ("pierre-diffs", "difit", "beyond-compare", "vscode")
+# Pierre Diffs 离线报告支持的规范语言代码。
+SUPPORTED_LANGUAGES = ("en", "zh-CN", "zh-TW", "ja", "ko", "es", "fr", "de", "pt", "ru")
+# 允许的 BCP-47 风格语言标签格式。
+LANGUAGE_TAG_PATTERN = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$")
+
+
+def normalize_language(raw: str) -> str:
+    """
+    将输入的语言代码或地区标签规范化为 Pierre Diffs 支持的语言代码。
+    """
+    normalized = raw.strip().replace("_", "-").lower()
+    if not LANGUAGE_TAG_PATTERN.fullmatch(normalized):
+        supported = ", ".join(SUPPORTED_LANGUAGES)
+        raise ValueError(f"Unsupported language: {raw!r}. Supported languages: {supported}.")
+
+    # 按常见缩写和地区前缀映射到规范代码。
+    if normalized == "en" or normalized.startswith("en-"):
+        return "en"
+    if (
+        normalized in ("zh-tw", "zh-hk", "zh-mo", "zh-hant") or
+        normalized.startswith("zh-hant-")
+    ):
+        return "zh-TW"
+    if (
+        normalized in ("zh", "zh-cn", "zh-sg", "zh-hans") or
+        normalized.startswith("zh-hans-")
+    ):
+        return "zh-CN"
+    if normalized in ("ja", "jp") or normalized.startswith("ja-"):
+        return "ja"
+    if normalized in ("ko", "kr") or normalized.startswith("ko-"):
+        return "ko"
+    if normalized == "es" or normalized.startswith("es-"):
+        return "es"
+    if normalized == "fr" or normalized.startswith("fr-"):
+        return "fr"
+    if normalized == "de" or normalized.startswith("de-"):
+        return "de"
+    if normalized == "pt" or normalized.startswith("pt-"):
+        return "pt"
+    if normalized == "ru" or normalized.startswith("ru-"):
+        return "ru"
+
+    supported = ", ".join(SUPPORTED_LANGUAGES)
+    raise ValueError(f"Unsupported language: {raw!r}. Supported languages: {supported}.")
 
 
 def resolve_viewer(viewer: str, explicit_path: Path | None) -> str:
@@ -69,6 +115,9 @@ def open_comparison(
     打开对比并返回核验信息。include_full_files 控制 Pierre Diffs 的离线全文。
     传 None 时按体积自动选择，传 True 时包含全部，传 False 时只显示差异。
     """
+    # 规范化语言参数，确保非法语言代码尽早暴露。
+    language = normalize_language(language)
+
     if requested is None:
         viewer, executable = select_viewer()
     else:
@@ -141,7 +190,11 @@ def main() -> None:
     mode.add_argument("--viewer", choices=VIEWER_ORDER, help="Select a viewer")
     mode.add_argument("--patch-file", type=Path, metavar="PATH", help="Write a review patch to a new file")
     parser.add_argument("--executable", type=Path, help="Path to the desktop viewer executable")
-    parser.add_argument("--language", choices=("en", "zh-CN"), default="en", help="Initial language of the Pierre Diffs report")
+    parser.add_argument(
+        "--language",
+        default="en",
+        help="Initial language of the Pierre Diffs report (en, zh-CN, zh-TW, ja, ko, es, fr, de, pt, ru; regional tags normalize automatically)",
+    )
     parser.add_argument("--title", default="", help="Review title for supported viewers")
     parser.add_argument("--original-path", type=Path, help="Original project path for copying paths in Pierre Diffs")
     full_files_mode = parser.add_mutually_exclusive_group()

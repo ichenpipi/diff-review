@@ -12,7 +12,7 @@ npm ci --ignore-scripts --prefix assets/pierre-diffs
 python -B scripts/open_review.py "<Before path>" "<After path>" --viewer pierre-diffs --language en
 ```
 
-Use `--language en` for English or `--language zh-CN` for simplified Chinese. Choose the language that matches the conversation. The report defaults to English. You can switch languages in the settings menu.
+Use `--language` to set the initial UI language. Supported values are `en` (default), `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, and `ru`. Regional tags and common aliases (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `pt-BR`, etc.) normalize automatically. Choose the language that matches the conversation. You can switch languages at any time in the settings menu.
 
 For remote review, send the HTML file with the applicable third-party notices. The HTML contains the viewer and patch and opens offline in a phone or desktop browser.
 

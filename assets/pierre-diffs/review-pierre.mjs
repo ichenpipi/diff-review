@@ -40,12 +40,13 @@ function mapTreePaths(files) {
     }
 
     // 为冲突的文件留出独立的树条目。差异标题仍由原始路径生成。
+    const fileTag = ' (' + text('file') + ')';
     const byPath = new Map();
     for (const file of files) {
         let path = file.name;
         if (directories.has(path) || byPath.has(path)) {
             do {
-                path += ' (文件)';
+                path += fileTag;
             } while (directories.has(path) || filePaths.has(path) || byPath.has(path));
         }
         byPath.set(path, file);

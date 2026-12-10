@@ -12,7 +12,7 @@ npm ci --ignore-scripts --prefix assets/pierre-diffs
 python -B scripts/open_review.py "<Before 路径>" "<After 路径>" --viewer pierre-diffs --language zh-CN
 ```
 
-`--language` 可选 `zh-CN` 或 `en`。技能调用时按当前对话语言选择。没有指定时，报告使用英语。可以在齿轮菜单中切换界面语言。
+`--language` 支持 10 种语言：`en`（默认）、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`，并自动识别 `zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`pt-BR` 等常见缩写和地区标签。技能调用时按当前对话语言选择。可以在齿轮菜单中随时切换界面语言。
 
 远程审阅时，请同时发送 HTML 文件和适用的第三方许可声明。HTML 文件内置查看器和补丁，可以在手机或电脑浏览器中离线打开。
 
