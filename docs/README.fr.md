@@ -9,19 +9,17 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#langues-prises-en-charge)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-Examinez des modifications proposées ou déjà appliquées dans une vraie visionneuse de diffs plutôt que de déchiffrer un patch brut dans le terminal.
+Examinez des modifications proposées ou appliquées dans une visionneuse de diffs, ou comparez deux versions d’un fichier ou d’un répertoire.
 
-`diff-review` prépare des instantanés vérifiables `Before` et `After`, les ouvre dans votre outil préféré (HTML hors ligne via Pierre Diffs, interface web locale via difit, Beyond Compare ou VS Code) et détecte vos retouches manuelles dans `After` avant que l’agent n’applique les changements approuvés.
+`diff-review` prépare des instantanés vérifiables `Before` et `After`, les ouvre dans la visionneuse choisie (HTML hors ligne via Pierre Diffs, interface web locale via difit, Beyond Compare ou VS Code) et vérifie si vous avez modifié `After` avant que l’agent n’applique les changements approuvés.
 
 ## Pourquoi l’utiliser ?
 
 Examiner des modifications multi-fichiers directement dans un fil de discussion rend facile de manquer des changements d’espaces, des renommages ne changeant que la casse ou des suppressions involontaires.
 
-`diff-review` répond à trois besoins courants :
-
-1. **Instantanés `Before` et `After` isolés** : place les modifications proposées dans des instantanés temporaires afin de ne pas modifier votre arbre de travail avant votre validation.
-2. **Détection des retouches manuelles pendant la revue** : enregistre un manifeste de `After` avant d’afficher le diff (`review_after.py record` / `check`) afin que l’agent repère vos éditions effectuées dans la visionneuse avant d’appliquer la proposition.
-3. **Utilisable en local ou hors ligne sur tout appareil** : génère un rapport HTML autonome en un seul fichier (Pierre Diffs) consultable hors ligne sur ordinateur ou mobile, lance difit, Beyond Compare ou VS Code sur poste de travail, ou exporte un patch Git standard si aucune visionneuse n’est disponible.
+- Les modifications proposées restent dans des instantanés temporaires `Before` et `After`, laissant votre arbre de travail intact jusqu’à votre validation.
+- `review_after.py` enregistre un manifeste de `After` avant d’afficher le diff puis le vérifie à nouveau avant d’appliquer les changements, en renvoyant un patch si vous avez édité `After` dans la visionneuse.
+- Les revues s’ouvrent sous forme de fichier HTML unique hors ligne sur ordinateur ou mobile (Pierre Diffs), dans des outils locaux (`difit`, Beyond Compare, VS Code), ou sous forme de patch Git standard si aucune visionneuse n’est disponible.
 
 ## Démarrage rapide
 

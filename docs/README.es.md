@@ -9,19 +9,17 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#idiomas-admitidos)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-Revisa cambios propuestos o ya aplicados en un visor de diffs real, en lugar de leer parches sin formato en la terminal.
+Revisa cambios propuestos o aplicados en un visor de diffs, o compara dos versiones de un archivo o directorio.
 
-`diff-review` prepara instantáneas verificables de `Before` y `After`, las abre en tu visor preferido (HTML sin conexión con Pierre Diffs, interfaz web local con difit, Beyond Compare o VS Code) y detecta cualquier edición manual que hagas en `After` antes de que el agente aplique los cambios aprobados.
+`diff-review` prepara instantáneas verificables de `Before` y `After`, las abre en el visor que elijas (HTML sin conexión con Pierre Diffs, interfaz web local con difit, Beyond Compare o VS Code) y comprueba si editaste `After` antes de que el agente aplique los cambios aprobados.
 
 ## ¿Por qué usarlo?
 
 Revisar cambios de varios archivos dentro de un chat hace fácil pasar por alto espacios en blanco, cambios de mayúsculas en nombres de archivo o eliminaciones accidentales.
 
-`diff-review` resuelve tres problemas frecuentes:
-
-1. **Instantáneas `Before` y `After` aisladas**: guarda los cambios propuestos en instantáneas temporales para no tocar tu árbol de trabajo hasta que los apruebes.
-2. **Detecta ediciones manuales durante la revisión**: registra un manifiesto de `After` antes de mostrar el diff (`review_after.py record` / `check`), de modo que el agente detecta tus cambios en el visor antes de aplicar la propuesta.
-3. **Funciona en local o sin conexión en cualquier dispositivo**: genera un informe HTML autocontenido de un solo archivo (Pierre Diffs) que se abre sin conexión en navegadores de escritorio o móvil, lanza difit, Beyond Compare o VS Code en escritorio, o exporta un parche estándar de Git cuando no hay visor disponible.
+- Los cambios propuestos se guardan en instantáneas temporales de `Before` y `After`, dejando tu árbol de trabajo intacto hasta que los apruebes.
+- `review_after.py` registra un manifiesto de `After` antes de mostrar el diff y lo comprueba de nuevo antes de aplicar los cambios, devolviendo un parche si editaste `After` en el visor.
+- Las revisiones se abren como un único archivo HTML sin conexión en navegadores de escritorio o móvil (Pierre Diffs), en aplicaciones locales (`difit`, Beyond Compare, VS Code), o como un parche estándar de Git cuando no hay visor disponible.
 
 ## Inicio rápido
 

@@ -9,7 +9,7 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#支持的语言)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-在真正的差异查看器里审阅拟议改动或已完成改动，不用盯着终端里的原始补丁文本逐行核对。
+在差异查看器里审阅拟议改动或已完成改动，也可以比较文件或目录的两个版本。
 
 `diff-review` 会把改动整理为可核验的 `Before` 与 `After` 快照，在你习惯的查看器中打开（Pierre Diffs 离线 HTML 报告、difit 本地网页、Beyond Compare 或 VS Code），并在 Agent 应用改动前检查你是否在审阅期间手工修改了 `After`。
 
@@ -17,11 +17,9 @@
 
 在聊天窗口里直接审阅跨文件改动，很容易漏看缩进与行尾空白变化、仅改大小写的重命名或误删内容。
 
-`diff-review` 主要解决三件事：
-
-1. **隔离 `Before` 与 `After` 快照**：把拟议改动先放进临时快照，正式确认前不碰你的工作区文件。
-2. **识别审阅中的手工编辑**：展示差异前用 `review_after.py record` 记录 `After` 清单，应用前再用 `check` 核对；如果你在查看器里顺手改了 `After`，Agent 会拿到增量补丁再决定怎么合并。
-3. **本地桌面与离线移动端都能用**：支持生成单文件离线 HTML 报告（Pierre Diffs），电脑和手机浏览器都能直接打开；也支持本地启动 difit、Beyond Compare、VS Code，或在无查看器环境导出标准 Git 补丁。
+- 拟议改动先放进临时 `Before` 和 `After` 快照，确认前不改动你的工作区文件。
+- 展示差异前用 `review_after.py record` 记录 `After` 清单，应用前再用 `check` 核对；如果在查看器里顺手改了 `After`，Agent 会拿到增量补丁再决定如何合并。
+- 可以生成单文件离线 HTML 报告（Pierre Diffs）供电脑和手机浏览器打开，也可以在本地启动 difit、Beyond Compare、VS Code，或在没有查看器时导出标准 Git 补丁。
 
 ## 快速开始
 
@@ -74,7 +72,7 @@ npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
 
 ## 查看器与依赖
 
-Python 脚本只需 Python 3.8 或更新版本标准库，不依赖第三方 Python 包。按系统情况可用 `python3` 或 `py -3` 替代 `python`。
+Python 脚本仅使用 Python 3.8 及以上版本的标准库，无需安装第三方 Python 包。按系统情况可用 `python3` 或 `py -3` 替代 `python`。
 
 | 查看器或输出方式 | `--viewer` | 额外要求 |
 | :--- | :--- | :--- |
@@ -92,7 +90,7 @@ Python 脚本只需 Python 3.8 或更新版本标准库，不依赖第三方 Pyt
 
 `en`（默认）、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`
 
-生成 Pierre Diffs 报告时可通过 `--language <代码>` 指定初始语言，也可以在报告的显示设置菜单里随时切换。`zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`ko-KR`、`pt-BR`、`en-GB` 等常见缩写和地区标签会自动归一化。
+生成 Pierre Diffs 报告时可通过 `--language <代码>` 指定初始语言，也可以在报告的显示设置菜单里随时切换。`zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`ko-KR`、`pt-BR`、`en-GB` 等常见缩写和地区标签会自动识别。
 
 ## 分享审阅结果
 

@@ -9,7 +9,7 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#支援語言)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-在真正的差異檢視器中審閱擬議或已完成的變更，而不必在終端機裡逐行細看原始 patch。
+在差異檢視器中審閱擬議或已完成的變更，也可以比較檔案或目錄的兩個版本。
 
 `diff-review` 會準備可驗證的 `Before` 與 `After` 快照，以你慣用的檢視器開啟（Pierre Diffs 離線 HTML、difit 本機網頁、Beyond Compare 或 VS Code），並在 Agent 套用核准變更前偵測你是否在審閱期間手動修改了 `After`。
 
@@ -17,11 +17,9 @@
 
 在對話視窗裡直接審閱跨檔案變更，很容易忽略縮排與行尾空白變化、僅改大小寫的重新命名或誤刪內容。
 
-`diff-review` 解決三個常見痛點：
-
-1. **隔離 `Before` 與 `After` 快照**：先將擬議變更放進暫存快照，在你核准前不動到工作區檔案。
-2. **偵測審閱期間的手動修改**：顯示差異前先用 `review_after.py record` 記錄 `After` 清單，套用前再執行 `check`；若你在檢視器中順手改了 `After`，Agent 會取得增量 patch 再決定如何整合。
-3. **本機桌面與離線行動裝置皆可使用**：可產生單檔離線 HTML 報告（Pierre Diffs）供電腦與手機瀏覽器開啟，也能啟動 difit、Beyond Compare、VS Code，或在無檢視器環境匯出標準 Git patch。
+- 擬議變更先放進暫存的 `Before` 與 `After` 快照，核准前不動到工作區檔案。
+- 顯示差異前先用 `review_after.py record` 記錄 `After` 清單，套用前再執行 `check`；若你在檢視器中順手改了 `After`，Agent 會取得增量 patch 再決定如何整合。
+- 可產生單檔離線 HTML 報告（Pierre Diffs）供電腦與手機瀏覽器開啟，也能啟動 difit、Beyond Compare、VS Code，或在沒有檢視器時匯出標準 Git patch。
 
 ## 快速開始
 
@@ -92,7 +90,7 @@ Python 腳本僅需 Python 3.8 或更新版本的標準函式庫，無需第三�
 
 `en`（預設）、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`
 
-產生 Pierre Diffs 報告時可傳入 `--language <代碼>` 指定初始語言，也能在報告的顯示設定選單中隨時切換。常見縮寫與地區標籤（如 `zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`ko-KR`、`pt-BR`、`en-GB`）會自動正規化。
+產生 Pierre Diffs 報告時可傳入 `--language <代碼>` 指定初始語言，也能在報告的顯示設定選單中隨時切換。常見縮寫與地區標籤（如 `zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`ko-KR`、`pt-BR`、`en-GB`）會自動識別。
 
 ## 分享審閱結果
 

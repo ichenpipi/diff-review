@@ -9,19 +9,17 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#対応言語)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-ターミナルの生パッチを目視で追う代わりに、専用の差分ビューアで変更案や変更済みファイルを確認できる Agent スキルです。
+変更案や変更済みファイルを差分ビューアで確認したり、ファイル・ディレクトリの 2 つのバージョンを比較したりできる Agent スキルです。
 
-`diff-review` は検証可能な `Before` / `After` スナップショットを作成し、好みのビューア（Pierre Diffs のオフライン HTML、difit ローカル Web UI、Beyond Compare、VS Code）で開きます。承認後に適用する前に、レビュー中に `After` へ手動編集が入っていないかも自動検出します。
+`diff-review` は検証可能な `Before` / `After` スナップショットを作成し、好みのビューア（Pierre Diffs のオフライン HTML、difit ローカル Web UI、Beyond Compare、VS Code）で開きます。承認後に適用する前に、レビュー中に `After` へ手動編集が入っていないかも確認します。
 
 ## 解決する課題
 
 チャット画面で複数ファイルの変更を確認すると、空白文字の差分、大文字・小文字のみのリネーム、意図しない削除を見落としやすくなります。
 
-`diff-review` は次の 3 点を解決します。
-
-1. **`Before` / `After` スナップショットの分離**：提案中の変更を一時スナップショットにまとめるため、承認前に対象の作業ツリーを汚しません。
-2. **レビュー中の手動編集を検出**：表示前に `review_after.py record` で `After` のマニフェストを記録し、適用前に `check` で照合します。ビューア上で手動修正した場合、エージェントはその差分パッチを確認したうえで反映できます。
-3. **ローカルでもオフライン端末でも閲覧可能**：PC やスマートフォンのブラウザでオフライン表示できる単一 HTML レポート（Pierre Diffs）を生成できるほか、difit・Beyond Compare・VS Code の起動や標準 Git パッチ出力にも対応します。
+- 提案中の変更を一時的な `Before` / `After` スナップショットにまとめるため、承認前に対象の作業ツリーを変更しません。
+- 表示前に `review_after.py record` で `After` のマニフェストを記録し、適用前に `check` で照合します。ビューア上で `After` を手動修正した場合は差分パッチを返します。
+- PC やスマートフォンのブラウザでオフライン表示できる単一 HTML レポート（Pierre Diffs）、ローカルの difit・Beyond Compare・VS Code、またはビューアが使えない環境向けの標準 Git パッチ出力に対応します。
 
 ## クイックスタート
 

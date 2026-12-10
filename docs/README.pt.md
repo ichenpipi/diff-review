@@ -9,19 +9,17 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#idiomas-suportados)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-Revise alterações propostas ou concluídas em um visualizador de diffs dedicado em vez de decifrar patches brutos no terminal.
+Revise alterações propostas ou concluídas em um visualizador de diffs, ou compare duas versões de um arquivo ou diretório.
 
-`diff-review` prepara snapshots verificáveis de `Before` e `After`, abre-os no visualizador de sua preferência (HTML offline com Pierre Diffs, interface web local com difit, Beyond Compare ou VS Code) e detecta qualquer edição manual feita em `After` antes de o agente aplicar as mudanças aprovadas.
+`diff-review` prepara snapshots verificáveis de `Before` e `After`, abre-os no visualizador escolhido (HTML offline com Pierre Diffs, interface web local com difit, Beyond Compare ou VS Code) e verifica se você editou `After` antes de o agente aplicar as mudanças aprovadas.
 
 ## Por que usar?
 
 Revisar edições de vários arquivos diretamente na janela de chat facilita deixar passar diferenças de espaços em branco, renomeações apenas de maiúsculas/minúsculas ou exclusões acidentais.
 
-`diff-review` resolve três problemas comuns:
-
-1. **Snapshots `Before` e `After` isolados**: coloca as alterações propostas em snapshots temporários para manter sua árvore de trabalho intacta até a aprovação.
-2. **Detecta edições manuais durante a revisão**: registra um manifesto de `After` antes de exibir o diff (`review_after.py record` / `check`), permitindo que o agente identifique ajustes feitos por você no visualizador antes de aplicar a proposta.
-3. **Funciona localmente ou offline em qualquer dispositivo**: gera um relatório HTML offline autocontido em arquivo único (Pierre Diffs) que abre em navegadores desktop ou móveis, inicia difit, Beyond Compare ou VS Code no desktop, ou exporta um patch Git padrão quando não há visualizador disponível.
+- As alterações propostas ficam em snapshots temporários de `Before` e `After`, mantendo sua árvore de trabalho intacta até a aprovação.
+- `review_after.py` registra um manifesto de `After` antes de exibir o diff e o verifica novamente antes de aplicar as alterações, retornando um patch caso você tenha editado `After` no visualizador.
+- As revisões abrem como um único arquivo HTML offline em navegadores desktop ou móveis (Pierre Diffs), em aplicativos locais (`difit`, Beyond Compare, VS Code) ou como um patch Git padrão quando não há visualizador disponível.
 
 ## Início rápido
 

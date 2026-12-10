@@ -9,21 +9,19 @@ English | [简体中文](docs/README.zh-CN.md) | [繁體中文](docs/README.zh-T
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#supported-languages)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Review proposed or completed changes in a real diff viewer instead of squinting at raw terminal patches.
+Review proposed or completed changes in a diff viewer, or compare two versions of a file or directory.
 
-`diff-review` prepares verifiable `Before` and `After` snapshots, opens them in your preferred viewer (offline HTML via Pierre Diffs, local web UI via difit, Beyond Compare, or VS Code), and detects any edits you make to `After` before the agent applies the approved changes.
+`diff-review` prepares verifiable `Before` and `After` snapshots, opens them in your chosen viewer (offline HTML via Pierre Diffs, local web UI via difit, Beyond Compare, or VS Code), and checks whether you edited `After` before the agent applies the approved changes.
 
-## Why Use It?
+## Why use it
 
-Reviewing multi-file agent edits inside a chat window makes it easy to miss whitespace shifts, case-only renames, or unintended deletions.
+Multi-file edits inside a chat window make it easy to miss whitespace changes, case-only renames, or accidental deletions.
 
-`diff-review` addresses three common review headaches:
+- Proposed edits live in temporary `Before` and `After` snapshots, leaving your working tree untouched until you approve.
+- `review_after.py` records a manifest of `After` before showing the diff and checks it again before applying changes, returning a patch if you edited `After` in the viewer.
+- Reviews open as a single offline HTML file in desktop or mobile browsers (Pierre Diffs), in local desktop apps (`difit`, Beyond Compare, VS Code), or as a standard Git patch when no viewer is available.
 
-1. **Isolated `Before` and `After` snapshots**: Stages proposed edits in temporary snapshots so your working tree stays untouched until you approve.
-2. **Detects manual edits during review**: Records a manifest of `After` before displaying the diff (`review_after.py record` / `check`) so the agent spots any edits you made in the viewer before applying changes.
-3. **Works locally or offline on any device**: Generates a self-contained single-file HTML report (Pierre Diffs) that opens offline on desktop or mobile browsers, launches `difit`, Beyond Compare, or VS Code on desktop, or exports a standard Git patch when no viewer is available.
-
-## Quick Start
+## Quick start
 
 Run this command from your project directory. The [Agent Skills CLI](https://github.com/vercel-labs/skills#install-a-skill) requires Node.js 22.20 or later.
 
@@ -39,7 +37,7 @@ After installation, try this in a new session:
 
 > Use diff-review to show me the proposed changes. Wait for my approval before applying them.
 
-### Installation Instructions for Agents
+### Installation instructions for agents
 
 1. Identify the target project and client. Install at project scope unless the user specifies another scope.
 2. If the destination already has a copy, check its contents and source first. Run the following command from the target project, replacing `<client-id>` with the target client ID (such as `codex`). Add `--global` for a user-level installation.
@@ -49,9 +47,9 @@ After installation, try this in a new session:
    ```
 
 3. For a manual installation, copy the complete skill directory using the [manual installation steps](#manual-installation).
-4. Check the installed path and confirm it includes `SKILL.md`, `LICENSE`, `scripts/`, `references/`, and `assets/`. Follow [Verify Your Installation](#verify-your-installation) in a new session, then report the installed path and verification result.
+4. Check the installed path and confirm it includes `SKILL.md`, `LICENSE`, `scripts/`, `references/`, and `assets/`. Follow [Verify your installation](#verify-your-installation) in a new session, then report the installed path and verification result.
 
-### Manual Installation
+### Manual installation
 
 Download the repository source and copy the extracted files into a `diff-review` directory supported by your client. Keep `SKILL.md`, `LICENSE`, `scripts/`, `references/`, and `assets/` together. The skill follows the [Agent Skills specification](https://agentskills.io/specification).
 
@@ -68,11 +66,11 @@ Download the repository source and copy the extracted files into a `diff-review`
 
 For other clients and user-level installation paths, see your client's skill documentation: [Client directory reference](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) · [VS Code skill locations](https://code.visualstudio.com/docs/agent-customization/agent-skills#skill-locations)
 
-### Verify Your Installation
+### Verify your installation
 
-Open a new session in your client and ask it to use `diff-review` to compare two files with different contents. Confirm that the client loads the skill and displays the expected differences for the files you named.
+Open a new session in your client and ask it to use `diff-review` to compare two files with different contents. Confirm that the client loads the skill and shows the expected differences for the files you named.
 
-## Viewers and Requirements
+## Viewers and requirements
 
 The Python scripts require Python 3.8 or later with standard library modules only. Substitute `python3` or `py -3` where needed on your system.
 
@@ -84,9 +82,9 @@ The Python scripts require Python 3.8 or later with standard library modules onl
 | [VS Code](references/vscode.md) | `vscode` | Installed VS Code 1.96+ and a desktop session (use a non-Snap build on Linux). |
 | [Patch export](SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
 
-To pre-install a web viewer's npm packages, run the `npm ci` command in its guide from the skill directory. If packages are missing at runtime, the agent follows the guide and retries the viewer. Desktop viewers and runtimes are detected from your existing system installations.
+To pre-install a web viewer's npm packages, run the `npm ci` command in its guide from the skill directory. If packages are missing at runtime, the agent follows the guide and retries the viewer. The scripts use the desktop viewers and runtimes already installed on your system.
 
-## Supported Languages
+## Supported languages
 
 Both the documentation and the Pierre Diffs offline HTML report support 10 languages:
 
@@ -94,7 +92,7 @@ Both the documentation and the Pierre Diffs offline HTML report support 10 langu
 
 Pass `--language <code>` when generating a Pierre Diffs report, or switch languages directly inside the report's display settings menu. Common aliases and regional tags (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `ko-KR`, `pt-BR`, `en-GB`, etc.) normalize automatically.
 
-## Share a Review
+## Share a review
 
 For offline or mobile review, ask for a Pierre Diffs HTML report:
 
@@ -114,7 +112,7 @@ python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After pat
 
 The script returns the patch path as JSON. See [SKILL.md](SKILL.md) for the complete agent workflow.
 
-## Repository Layout
+## Repository layout
 
 ```text
 diff-review/
@@ -134,6 +132,6 @@ diff-review/
 
 The original project code and documentation are available under the [MIT License](LICENSE). Third-party components retain their own licenses.
 
-## Third-Party Notices
+## Third-party notices
 
 The Pierre Diffs viewer includes [Pierre assets](assets/pierre-diffs/LICENSE-pierre.txt) and [Geist fonts](assets/pierre-diffs/LICENSE-geist.txt). See [bundled dependency sources](assets/pierre-diffs/licenses/README.md) for third-party notices and MPL-licensed grammar source files. When sharing an HTML report, provide the applicable notices separately and tell recipients how to obtain any corresponding MPL-licensed grammar sources.

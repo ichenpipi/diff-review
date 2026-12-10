@@ -9,19 +9,17 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#unterstützte-sprachen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-Prüfe vorgeschlagene oder bereits durchgeführte Änderungen in einem richtigen Diff-Viewer statt in rohen Terminal-Patches.
+Prüfe vorgeschlagene oder durchgeführte Änderungen in einem Diff-Viewer, oder vergleiche zwei Versionen einer Datei oder eines Verzeichnisses.
 
-`diff-review` erstellt überprüfbare `Before`- und `After`-Snapshots, öffnet sie im gewünschten Viewer (Offline-HTML mit Pierre Diffs, lokale Weboberfläche mit difit, Beyond Compare oder VS Code) und erkennt manuelle Bearbeitungen an `After`, bevor der Agent die freigegebenen Änderungen anwendet.
+`diff-review` erstellt überprüfbare `Before`- und `After`-Snapshots, öffnet sie im gewählten Viewer (Offline-HTML mit Pierre Diffs, lokale Weboberfläche mit difit, Beyond Compare oder VS Code) und prüft, ob du `After` bearbeitet hast, bevor der Agent die freigegebenen Änderungen anwendet.
 
 ## Warum nutzen?
 
 Bei Mehrdatei-Änderungen im Chat-Fenster übersieht man leicht Whitespace-Unterschiede, reine Groß-/Kleinschreibungs-Umbenennungen oder unbeabsichtigte Löschungen.
 
-`diff-review` löst drei typische Probleme:
-
-1. **Isolierte `Before`- und `After`-Snapshots**: Bereitet Änderungsvorschläge in temporären Snapshots vor, sodass dein Arbeitsverzeichnis bis zur Freigabe unverändert bleibt.
-2. **Erkennt manuelle Änderungen während des Reviews**: Erfasst vor der Anzeige ein Manifest von `After` (`review_after.py record` / `check`), damit der Agent deine manuellen Anpassungen im Viewer vor dem Anwenden erkennt.
-3. **Lokal und offline auf jedem Gerät nutzbar**: Erzeugt einen eigenständigen Offline-HTML-Bericht in einer Datei (Pierre Diffs) für Desktop- und Mobilbrowser, startet difit, Beyond Compare oder VS Code lokal oder exportiert einen Standard-Git-Patch.
+- Vorgeschlagene Änderungen liegen in temporären `Before`- und `After`-Snapshots, sodass dein Arbeitsverzeichnis bis zur Freigabe unverändert bleibt.
+- `review_after.py` erstellt vor der Anzeige ein Manifest von `After` und prüft es vor dem Anwenden erneut; bei manuellen Bearbeitungen im Viewer liefert es einen Patch zurück.
+- Reviews öffnen als einzelne Offline-HTML-Datei im Desktop- oder Mobilbrowser (Pierre Diffs), in lokalen Programmen (`difit`, Beyond Compare, VS Code) oder als Standard-Git-Patch, wenn kein Viewer verfügbar ist.
 
 ## Schnellstart
 

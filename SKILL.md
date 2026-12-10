@@ -17,7 +17,7 @@ description: >-
 
 Compare two verifiable snapshots. `Before` is the review baseline. `After` is the proposed or updated version. Use the user's language when communicating results.
 
-Use Python 3.8 or later for the commands below. Substitute `python3` or `py -3` if that is how Python 3 is available on the system.
+Use Python 3.8 or later for the commands below. Substitute `python3` or `py -3` if needed on your system.
 
 ## Prepare the snapshots
 

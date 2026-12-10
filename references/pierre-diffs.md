@@ -28,7 +28,7 @@ The script asks the default browser to open the report. The sidebar shows the ch
 - Use the layout control at the top to switch between split and unified views.
 - Select **Show full file** on a file header to expand its embedded context. Select it again to return to the diff.
 - Use the arrow next to a file heading to collapse or expand that file. Use the top controls to collapse or expand files together.
-- The theme menu offers automatic, light, and dark modes. The light and dark submenus offer palettes. Reset restores `pierre-light` and `pierre-dark`.
+- The theme menu has automatic, light, and dark modes, with light and dark submenus for choosing palettes. Reset restores `pierre-light` and `pierre-dark`.
 - Use settings to adjust the background, line numbers, font size, wrapping, change markers, inline highlighting, and language.
 - In the diff, hold Ctrl while scrolling or use Ctrl with plus or minus to zoom. You can use the plus key on the numeric keypad or the key that shares the equals sign. On macOS, you can also use Command.
 - Pass `--original-path` to enable copying original absolute paths. For a directory review, the report joins each relative diff path to the supplied original directory. Renames use the new name and deletions use the original name. The report contains the supplied local path.

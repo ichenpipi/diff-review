@@ -9,19 +9,17 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#지원-언어)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-터미널의 원시 패치 텍스트를 눈으로 훑는 대신 전용 Diff 뷰어에서 제안된 변경 사항이나 완료된 변경 사항을 검토할 수 있는 Agent 스킬입니다.
+Diff 뷰어에서 제안된 변경 사항이나 완료된 변경 사항을 검토하고, 파일 또는 디렉터리의 두 버전을 비교할 수 있는 Agent 스킬입니다.
 
-`diff-review`는 검증 가능한 `Before`와 `After` 스냅샷을 준비해 원하는 뷰어(Pierre Diffs 오프라인 HTML, difit 로컬 웹 UI, Beyond Compare, VS Code)로 열고, 에이전트가 승인된 변경을 적용하기 전에 리뷰 도중 `After`에 수동 수정이 있었는지 감지합니다.
+`diff-review`는 검증 가능한 `Before`와 `After` 스냅샷을 준비해 원하는 뷰어(Pierre Diffs 오프라인 HTML, difit 로컬 웹 UI, Beyond Compare, VS Code)로 열고, 에이전트가 승인된 변경을 적용하기 전에 `After`에 수동 수정이 있었는지 확인합니다.
 
 ## 왜 필요한가요?
 
 채팅창 안에서 여러 파일의 변경 사항을 직접 확인하면 공백 변경, 대소문자만 바뀐 이름 변경, 의도치 않은 삭제를 놓치기 쉽습니다.
 
-`diff-review`는 세 가지 불편을 해결합니다.
-
-1. **`Before`와 `After` 스냅샷 분리**: 제안된 수정 사항을 임시 스냅샷에 먼저 담아 두어 승인 전까지 작업 트리를 건드리지 않습니다.
-2. **리뷰 중 수동 편집 감지**: 차이를 표시하기 전에 `review_after.py record`로 `After` 매니페스트를 기록하고, 적용 전에 `check`로 확인합니다. 뷰어에서 `After`를 직접 수정했다면 에이전트가 변경 패치를 읽고 반영 방식을 결정합니다.
-3. **로컬과 오프라인 기기 모두 지원**: 데스크톱과 모바일 브라우저에서 오프라인으로 열리는 단일 HTML 보고서(Pierre Diffs)를 생성하거나, difit·Beyond Compare·VS Code를 실행하고, 뷰어가 없는 환경에서는 표준 Git 패치를 내보냅니다.
+- 제안된 수정 사항을 임시 `Before` 및 `After` 스냅샷에 담아 두므로 승인 전까지 작업 트리를 건드리지 않습니다.
+- 차이를 표시하기 전에 `review_after.py record`로 `After` 매니페스트를 기록하고 적용 전에 `check`로 다시 확인해, 뷰어에서 `After`를 수정했다면 그 패치를 반환합니다.
+- 데스크톱과 모바일 브라우저에서 오프라인으로 열리는 단일 HTML 보고서(Pierre Diffs), 로컬 데스크톱 앱(`difit`, Beyond Compare, VS Code), 또는 뷰어가 없을 때 표준 Git 패치 내보내기를 지원합니다.
 
 ## 빠른 시작
 
