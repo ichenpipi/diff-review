@@ -22,14 +22,41 @@ async function applyLanguageSettings() {
 }
 
 /**
- * 原子写入扩展状态文件，避免外部轮询读到半截 JSON。
+ * 原子写入扩展状态文件，在 Windows 短暂句柄占用时重试或回退直写。
  * @param {string} resultPath 目标结果文件路径
  * @param {object} payload 要写入的结果对象
  */
 function writeResult(resultPath, payload) {
+  const serialized = JSON.stringify(payload);
   const tempPath = resultPath + ".tmp";
-  fs.writeFileSync(tempPath, JSON.stringify(payload));
-  fs.renameSync(tempPath, resultPath);
+  fs.writeFileSync(tempPath, serialized);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      fs.renameSync(tempPath, resultPath);
+      return;
+    } catch (error) {
+      const code = error && error.code;
+      if (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY") {
+        try {
+          fs.unlinkSync(tempPath);
+        } catch {
+          // 忽略清理临时文件失败。
+        }
+        throw error;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+  // 多次重命名仍被占用时直接覆写目标文件并回收临时文件。
+  try {
+    fs.writeFileSync(resultPath, serialized);
+  } finally {
+    try {
+      fs.unlinkSync(tempPath);
+    } catch {
+      // 忽略清理临时文件失败。
+    }
+  }
 }
 
 /**
@@ -78,7 +105,11 @@ async function activate() {
     }
     throw new Error("The native Diff tab could not be verified.");
   } catch (error) {
-    writeResult(resultPath, { status: "error", message: String(error) });
+    try {
+      writeResult(resultPath, { status: "error", message: String(error) });
+    } catch {
+      // 状态文件无法写入时避免产生未捕获拒绝。
+    }
   }
 }
 

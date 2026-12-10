@@ -81,5 +81,8 @@ def open_comparison(
     except OSError:
         path.unlink(missing_ok=True)
         raise
-    opened = webbrowser.open(path.as_uri())
+    try:
+        opened = webbrowser.open(path.as_uri())
+    except (webbrowser.Error, OSError, ValueError):
+        opened = False
     return {"status": "launched" if opened else "generated", "report": str(path)}

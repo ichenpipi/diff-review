@@ -130,9 +130,12 @@ def launch_review(launch_dir: Path, command: list[str]) -> int:
 
 def handle_remove_readonly(func, path: str, _exc_info) -> None:
     """
-    在删除只读临时文件失败时清除只读位并重试一次。
+    在删除只读临时文件或目录失败时补充所有者写权限并重试一次。
     """
-    os.chmod(path, stat.S_IWRITE)
+    if os.path.isdir(path):
+        os.chmod(path, stat.S_IRWXU)
+    else:
+        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
     func(path)
 
 
@@ -140,9 +143,14 @@ def remove_review_files(launch_dir: Path) -> None:
     """
     回收当前审阅生成的临时目录，在 Windows 文件句柄短暂占用时自动重试。
     """
+    rmtree_kwargs = (
+        {"onexc": handle_remove_readonly}
+        if sys.version_info >= (3, 12)
+        else {"onerror": handle_remove_readonly}
+    )
     for attempt in range(20):
         try:
-            shutil.rmtree(launch_dir, onerror=handle_remove_readonly)
+            shutil.rmtree(launch_dir, **rmtree_kwargs)
             return
         except FileNotFoundError:
             return
@@ -304,6 +312,8 @@ def open_comparison(executable: str, before: Path, proposed: Path, title: str = 
         assets = Path(__file__).resolve().parent.parent / "assets" / "vscode-review"
         extension_dir = launch_dir / "extension"
         shutil.copytree(assets, extension_dir, copy_function=shutil.copyfile)
+        if os.name != "nt":
+            os.chmod(extension_dir, stat.S_IRWXU)
         (extension_dir / "review.json").write_text(
             json.dumps({"directory": compare_directory, "pairs": pairs, "title": title}, ensure_ascii=False),
             encoding="utf-8",

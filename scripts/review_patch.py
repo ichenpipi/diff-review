@@ -28,7 +28,7 @@ def git_escape_path(text: str) -> bytes:
     按 core.quotePath=false 的 Git C 风格引号规则转义路径，保留非 ASCII 字节原样。
     """
     escaped = bytearray()
-    for byte in text.encode("utf-8"):
+    for byte in os.fsencode(text):
         if byte in GIT_CONTROL_ESCAPES:
             escaped.extend(GIT_CONTROL_ESCAPES[byte])
         elif byte < 0x20 or byte == 0x7F:
@@ -97,20 +97,34 @@ def create_patch(before: Path, after: Path, *, full_context: bool = False) -> by
         raise FileNotFoundError("Git is required to compare review snapshots.")
 
     # 使用共同父目录中的相对路径，让网页上的文件名易于辨认。
+    # 相对路径为 "-" 时退回绝对路径，避免 git diff --no-index 将 "-" 当作标准输入。
     try:
         directory = os.path.commonpath((before.parent, after.parent))
         paths = (
             Path(os.path.relpath(before, directory)).as_posix(),
             Path(os.path.relpath(after, directory)).as_posix(),
         )
+        if "-" in paths:
+            directory = None
+            paths = (before.as_posix(), after.as_posix())
     except ValueError:
         # Windows 跨盘路径没有共同父目录。
         directory = None
         paths = (before.as_posix(), after.as_posix())
 
-    # 保留空白差异和改名，避免受用户 Git 配置（如 diff.suppressBlankEmpty）或外部查看器影响。
+    # 隔离外部仓库的 .gitattributes、全局/系统 Git 配置和 GIT_* 环境变量，确保逐字节按快照内容生成补丁。
+    git_env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    git_env.update({
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_ATTR_NOSYSTEM": "1",
+        "GIT_DIR": os.devnull,
+    })
+
+    # 保留空白差异和改名，同时显式指定上下文行数，避免受用户配置或外部查看器影响。
     command = [
-        "git", "-c", "core.quotePath=false", "-c", "core.autocrlf=false", "-c", "diff.suppressBlankEmpty=false",
+        "git", "-c", "core.quotePath=false", "-c", "core.autocrlf=false",
+        "-c", "core.attributesFile=", "-c", "diff.suppressBlankEmpty=false",
         "diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--find-renames",
         # 在路径前缀加制表符，让 Git 对路径统一加引号。输出前移除标记。
         "--src-prefix=a/\t", "--dst-prefix=b/\t",
@@ -119,10 +133,13 @@ def create_patch(before: Path, after: Path, *, full_context: bool = False) -> by
         # Git 合并变更块时会把上下文行数乘以二，再加上块间行数。
         # 上下文覆盖 Git 支持的文本文件。块间行数设为 0，避免 Windows 上的计算溢出。
         command.extend(("--unified=1073741823", "--inter-hunk-context=0"))
+    else:
+        command.append("--unified=3")
     command.extend(("--", *paths))
     result = subprocess.run(
         command,
         cwd=directory,
+        env=git_env,
         capture_output=True,
         check=False,
     )

@@ -16,6 +16,8 @@ def list_files(snapshot: Path, is_directory: bool) -> dict[str, Path]:
     """
     按区分大小写的相对路径列出快照文件。快照已删除时返回空表。
     """
+    if snapshot.is_symlink() and not snapshot.exists():
+        raise ValueError(f"Broken symbolic link in After snapshot: {snapshot}")
     if not snapshot.exists():
         return {}
     if is_directory and snapshot.is_dir():
@@ -27,7 +29,9 @@ def list_files(snapshot: Path, is_directory: bool) -> dict[str, Path]:
                 files[path.relative_to(snapshot).as_posix()] = path
         return files
     if not is_directory and snapshot.is_file():
-        return {snapshot.name: snapshot}
+        # 解析磁盘上的真实拼写，以在 Windows/macOS 上识别单文件仅改大小写的重命名。
+        resolved = snapshot.resolve()
+        return {resolved.name: resolved}
     raise ValueError(f"The After snapshot changed file type: {snapshot}")
 
 

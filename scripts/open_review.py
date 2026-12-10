@@ -123,7 +123,7 @@ def open_comparison(
     title = " ".join(title.split())
 
     if requested is None:
-        if require_pierre or original_path is not None or include_full_files is not None:
+        if require_pierre or language != "en" or original_path is not None or include_full_files is not None:
             candidates: tuple[str, ...] = ("pierre-diffs",)
         elif title:
             candidates = tuple(name for name in VIEWER_ORDER if name != "difit")
