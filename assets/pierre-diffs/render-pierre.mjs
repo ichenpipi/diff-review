@@ -221,16 +221,28 @@ const template = readFileSync(new URL('review-pierre.html', import.meta.url), 'u
 const viewerIcon = readFileSync(new URL('review-mark.svg', import.meta.url)).toString('base64');
 const icons = readFileSync(new URL('review-icons.svg', import.meta.url), 'utf8');
 // 将 DiffsHub 使用的 Geist 字体嵌入离线报告，保留其 OFL 许可证。
+// 部分分发平台会省略二进制字体文件，缺少字体时回退到 CSS 系统字体栈。
 const fonts = [
     ['Geist Review', 'Geist-Variable.woff2'],
     ['Geist Mono Review', 'GeistMono-Variable.woff2'],
 ];
-const fontStyles = fonts.map(([family, file]) => {
-    const data = readFileSync(new URL(file, import.meta.url)).toString('base64');
-    return '@font-face{font-family:"' + family + '";src:url("data:font/woff2;base64,' + data +
-        '") format("woff2");font-weight:100 900;font-display:swap}';
+const fontStyles = fonts.flatMap(([family, file]) => {
+    let data;
+    try {
+        data = readFileSync(new URL(file, import.meta.url)).toString('base64');
+    } catch (error) {
+        if (error && error.code === 'ENOENT') {
+            return [];
+        }
+        throw error;
+    }
+    return [
+        '@font-face{font-family:"' + family + '";src:url("data:font/woff2;base64,' + data +
+            '") format("woff2");font-weight:100 900;font-display:swap}',
+    ];
 }).join('\n');
 const chromeStyles = readFileSync(new URL('review-chrome.css', import.meta.url), 'utf8');
+const inlineStyles = fontStyles ? fontStyles + '\n' + chromeStyles : chromeStyles;
 
 const reportTemplate = template
     .replaceAll('REVIEW_ICON_URL', 'data:image/svg+xml;base64,' + viewerIcon)
@@ -238,7 +250,7 @@ const reportTemplate = template
     .replace('<h1>Diff Review</h1>', () => '<h1>' + (reviewTitle || 'Diff Review') + '</h1>')
     .replace('<html lang="en">', () => '<html lang="' + language + '">')
     .replace('>Loading...</p>', () => '>' + LOADING_LABELS[language] + '</p>')
-    .replace('<!-- REVIEW_STYLES -->', () => '<style>\n' + fontStyles + '\n' + chromeStyles + '\n</style>')
+    .replace('<!-- REVIEW_STYLES -->', () => '<style>\n' + inlineStyles + '\n</style>')
     .replace('<!-- REVIEW_ICONS -->', () => icons)
     .replace('<!-- REVIEW_CSP -->', () => '<meta http-equiv="Content-Security-Policy" content="' + policy + '">');
 

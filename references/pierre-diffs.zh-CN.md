@@ -41,6 +41,6 @@ HCL、Terraform 等语法的[第三方许可声明和 MPL 语法源码](../asset
 
 提案变更后，用同一对快照路径重新生成报告，并打开新的 HTML 文件。旧报告仍会显示生成时的补丁。
 
-工具栏图标来自 Pierre Icons 0.9.0。菜单样式和配色规则改编自 [DiffsHub 开源实现](https://github.com/pierrecomputer/pierre/tree/e03a4b80b5df6fcb3b7666809d7840bd40e6083a/apps/diffshub)。保留 [Apache 2.0 许可](../assets/pierre-diffs/LICENSE-pierre.txt)。报告嵌入 Geist 1.9.2 的字体，见 [OFL 字体许可](../assets/pierre-diffs/LICENSE-geist.txt)。代码优先使用系统本地的 Berkeley Mono，缺少时使用 Geist Mono。
+工具栏图标来自 Pierre Icons 0.9.0。菜单样式和配色规则改编自 [DiffsHub 开源实现](https://github.com/pierrecomputer/pierre/tree/e03a4b80b5df6fcb3b7666809d7840bd40e6083a/apps/diffshub)。保留 [Apache 2.0 许可](../assets/pierre-diffs/LICENSE-pierre.txt)。存在随附的 Geist 1.9.2 `.woff2` 字体文件时，报告会将其内嵌（见 [OFL 字体许可](../assets/pierre-diffs/LICENSE-geist.txt)），缺失时回退到系统字体。代码优先使用系统本地的 Berkeley Mono，其次使用 Geist Mono 或系统等宽字体。
 
 [Pierre Diffs](https://diffs.com/docs) · [Pierre Trees](https://trees.software/docs)

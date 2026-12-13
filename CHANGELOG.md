@@ -2,6 +2,12 @@
 
 All notable changes to `diff-review` are documented in this file.
 
+## [1.1.1] - 2026-12-13
+
+### Fixed
+
+- Allowed `assets/pierre-diffs/render-pierre.mjs` to skip missing `.woff2` font files (`ENOENT`) and fall back to the CSS system font stack instead of failing when distributed through platforms that strip binary assets.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

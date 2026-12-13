@@ -41,6 +41,6 @@ Verify the changes, including whitespace and both spellings of renamed files. Th
 
 When the proposal changes, generate a new report from the same two snapshot paths and open the new HTML file. The old report still shows the patch it was generated with.
 
-The toolbar uses Pierre Icons 0.9.0. Menu styles and color rules are adapted from the [DiffsHub source](https://github.com/pierrecomputer/pierre/tree/e03a4b80b5df6fcb3b7666809d7840bd40e6083a/apps/diffshub) under the [Apache 2.0 license](../assets/pierre-diffs/LICENSE-pierre.txt). The report embeds the Geist 1.9.2 fonts under the [SIL Open Font License](../assets/pierre-diffs/LICENSE-geist.txt). Code uses local Berkeley Mono when available and Geist Mono otherwise.
+The toolbar uses Pierre Icons 0.9.0. Menu styles and color rules are adapted from the [DiffsHub source](https://github.com/pierrecomputer/pierre/tree/e03a4b80b5df6fcb3b7666809d7840bd40e6083a/apps/diffshub) under the [Apache 2.0 license](../assets/pierre-diffs/LICENSE-pierre.txt). When the bundled Geist 1.9.2 `.woff2` fonts are present, the report embeds them under the [SIL Open Font License](../assets/pierre-diffs/LICENSE-geist.txt); otherwise it falls back to system fonts. Code uses local Berkeley Mono when available, then Geist Mono or the system monospace font.
 
 [Pierre Diffs](https://diffs.com/docs) · [Pierre Trees](https://trees.software/docs)

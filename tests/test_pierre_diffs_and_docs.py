@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -252,6 +253,61 @@ class PierreDiffsAndExtensionTestCase(unittest.TestCase):
             finally:
                 for report_path in generated_reports:
                     report_path.unlink(missing_ok=True)
+
+    def test_pierre_diffs_falls_back_when_woff2_fonts_are_missing(self) -> None:
+        """
+        验证缺少随附 .woff2 字体文件时，render-pierre.mjs 能正常生成离线 HTML 并回退系统字体。
+        """
+        node = self._require_pierre_node()
+        source_pkg = REPO_ROOT / "assets" / "pierre-diffs"
+        with tempfile.TemporaryDirectory(prefix="diff-review-nofont-test-") as tmp:
+            root = Path(tmp)
+            before = root / "before.txt"
+            after = root / "after.txt"
+            before.write_bytes(b"old\n")
+            after.write_bytes(b"new\n")
+            diff_patch = review_patch.create_patch(before, after)
+
+            # 复制 pierre-diffs 目录并排除 .woff2 与 node_modules，再挂接既有依赖目录以验证渲染回退。
+            staged_pkg = root / "pierre-diffs"
+            shutil.copytree(
+                source_pkg,
+                staged_pkg,
+                ignore=shutil.ignore_patterns("node_modules", "*.woff2"),
+            )
+            linked_modules = staged_pkg / "node_modules"
+            source_modules = source_pkg / "node_modules"
+            if os.name == "nt":
+                subprocess.run(
+                    ["cmd", "/c", "mklink", "/J", str(linked_modules), str(source_modules)],
+                    capture_output=True,
+                    check=True,
+                )
+            else:
+                os.symlink(source_modules, linked_modules)
+
+            try:
+                proc = subprocess.run(
+                    [node, str(staged_pkg / "render-pierre.mjs"), "en", "No Fonts", "null"],
+                    input=diff_patch,
+                    capture_output=True,
+                    check=False,
+                )
+            finally:
+                # 在临时目录清理前先解除目录联接/符号链接，避免误删源 node_modules。
+                if os.name == "nt":
+                    if linked_modules.exists():
+                        os.rmdir(linked_modules)
+                else:
+                    if linked_modules.is_symlink():
+                        linked_modules.unlink()
+
+            self.assertEqual(proc.returncode, 0, proc.stderr.decode("utf-8", errors="replace"))
+            html = proc.stdout.decode("utf-8")
+            self.assertIn("Diff Review - No Fonts", html)
+            self.assertNotIn("@font-face", html)
+            self.assertIn("system-ui, sans-serif", html)
+            self.assertTrue((source_modules / "@pierre" / "diffs" / "package.json").is_file())
 
 
 if __name__ == "__main__":

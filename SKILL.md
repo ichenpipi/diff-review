@@ -4,7 +4,7 @@ license: MIT
 compatibility: "Requires Python 3.8+ (standard library only); optional Git, Node.js 22+, Beyond Compare, or VS Code 1.96+ depending on viewer"
 metadata:
   author: ichenpipi
-  version: "1.1.0"
+  version: "1.1.1"
 description: >-
   Show diffs for human review. Use when asked to see what would change,
   see exactly what changed, compare versions of files or directories,
