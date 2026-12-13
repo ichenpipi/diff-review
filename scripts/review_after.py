@@ -164,9 +164,9 @@ def main() -> None:
     """
     执行快照记录或检查命令，并向调用方输出清单路径或 JSON 结果。
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("record", "check"), help="记录 After 或按清单检查")
-    parser.add_argument("path", type=Path, help="After 路径或记录时返回的清单路径")
+    parser = argparse.ArgumentParser(description="Record an After review snapshot or check it for edits.")
+    parser.add_argument("action", choices=("record", "check"), help="Record After or check it against a manifest")
+    parser.add_argument("path", type=Path, help="After path to record, or manifest path to check")
     args = parser.parse_args()
 
     try:

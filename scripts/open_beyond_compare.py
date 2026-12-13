@@ -68,11 +68,11 @@ def open_comparison(executable: str, before: Path, proposed: Path, title: str = 
 
 def main() -> None:
     """启动指定的对比会话，输出用于核验的左右路径和启动进程 ID。"""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("before", type=Path, help="左侧的基线文件或目录")
-    parser.add_argument("proposed", type=Path, metavar="after", help="右侧的文件或目录")
-    parser.add_argument("--executable", type=Path, help="Beyond Compare 的可执行路径")
-    parser.add_argument("--title", default="", help="显示在对比窗口的审阅标题")
+    parser = argparse.ArgumentParser(description="Open two local files or directories in Beyond Compare.")
+    parser.add_argument("before", type=Path, help="Baseline file or directory on the left")
+    parser.add_argument("proposed", type=Path, metavar="after", help="File or directory on the right")
+    parser.add_argument("--executable", type=Path, help="Path to the Beyond Compare executable")
+    parser.add_argument("--title", default="", help="Review title displayed in the comparison window")
     args = parser.parse_args()
 
     try:

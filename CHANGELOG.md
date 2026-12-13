@@ -2,7 +2,7 @@
 
 All notable changes to `diff-review` are documented in this file.
 
-## [1.1.0] - 2026-12-10
+## [1.1.0] - 2026-12-13
 
 ### Added
 
@@ -13,7 +13,7 @@ All notable changes to `diff-review` are documented in this file.
 
 ### Changed
 
-- Replaced hardcoded Chinese labels in `assets/pierre-diffs/review-pierre.mjs` (`(文件)`) and `assets/vscode-review/extension.js` (`Diff 审阅` and fullwidth parentheses) with localized or locale-neutral text.
+- Replaced hardcoded Chinese labels in `assets/pierre-diffs/review-pierre.mjs` (`(文件)`) and `assets/vscode-review/extension.js` (`Diff 审阅` and fullwidth parentheses) with localized or locale-neutral text, aligned `review_after.py` / `open_beyond_compare.py` CLI help and `assets/pierre-diffs/licenses/README.md` in English, and bumped `assets/vscode-review/package.json` to `1.1.0`.
 - Updated identical VS Code directory comparisons to return `no-changes` instead of exiting with an error, and made `open_review.py` reject incompatible viewer and `--patch-file` flag combinations upfront.
 
 ### Fixed
