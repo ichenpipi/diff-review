@@ -1,6 +1,11 @@
-<img src="../assets/logo.svg" alt="diff-review logo" width="72" height="72">
+<!-- markdownlint-disable-next-line MD041 -->
+<div align="center">
+
+<img src="../assets/logo.svg" alt="diff-review logo" width="88" height="88">
 
 # diff-review
+
+Просматривайте предлагаемые или внесённые изменения в diff-просмотрщике либо сравнивайте две версии файла или каталога.
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | Русский
 
@@ -10,7 +15,7 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#поддерживаемые-языки)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-Просматривайте предлагаемые или внесённые изменения в diff-просмотрщике либо сравнивайте две версии файла или каталога.
+</div>
 
 `diff-review` подготавливает проверяемые снимки `Before` и `After`, открывает их в выбранном просмотрщике (автономный HTML в Pierre Diffs, локальный веб-интерфейс difit, Beyond Compare или VS Code) и проверяет, редактировали ли вы `After`, прежде чем агент применит одобренные изменения.
 

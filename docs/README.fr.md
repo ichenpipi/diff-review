@@ -1,6 +1,11 @@
-<img src="../assets/logo.svg" alt="diff-review logo" width="72" height="72">
+<!-- markdownlint-disable-next-line MD041 -->
+<div align="center">
+
+<img src="../assets/logo.svg" alt="diff-review logo" width="88" height="88">
 
 # diff-review
+
+Examinez des modifications proposées ou appliquées dans une visionneuse de diffs, ou comparez deux versions d’un fichier ou d’un répertoire.
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | Français | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
@@ -10,7 +15,7 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#langues-prises-en-charge)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-Examinez des modifications proposées ou appliquées dans une visionneuse de diffs, ou comparez deux versions d’un fichier ou d’un répertoire.
+</div>
 
 `diff-review` prépare des instantanés vérifiables `Before` et `After`, les ouvre dans la visionneuse choisie (HTML hors ligne via Pierre Diffs, interface web locale via difit, Beyond Compare ou VS Code) et vérifie si vous avez modifié `After` avant que l’agent n’applique les changements approuvés.
 

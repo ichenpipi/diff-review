@@ -1,6 +1,11 @@
-<img src="../assets/logo.svg" alt="diff-review logo" width="72" height="72">
+<!-- markdownlint-disable-next-line MD041 -->
+<div align="center">
+
+<img src="../assets/logo.svg" alt="diff-review logo" width="88" height="88">
 
 # diff-review
+
+変更案や変更済みファイルを差分ビューアで確認したり、ファイル・ディレクトリの 2 つのバージョンを比較したりできる Agent スキルです。
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | 日本語 | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
@@ -10,7 +15,7 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#対応言語)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-変更案や変更済みファイルを差分ビューアで確認したり、ファイル・ディレクトリの 2 つのバージョンを比較したりできる Agent スキルです。
+</div>
 
 `diff-review` は検証可能な `Before` / `After` スナップショットを作成し、好みのビューア（Pierre Diffs のオフライン HTML、difit ローカル Web UI、Beyond Compare、VS Code）で開きます。承認後に適用する前に、レビュー中に `After` へ手動編集が入っていないかも確認します。
 

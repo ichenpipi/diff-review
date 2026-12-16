@@ -1,6 +1,11 @@
-<img src="assets/logo.svg" alt="diff-review logo" width="72" height="72">
+<!-- markdownlint-disable-next-line MD041 -->
+<div align="center">
+
+<img src="assets/logo.svg" alt="diff-review logo" width="88" height="88">
 
 # diff-review
+
+Review proposed or completed changes in a diff viewer, or compare two versions of a file or directory.
 
 English | [简体中文](docs/README.zh-CN.md) | [繁體中文](docs/README.zh-TW.md) | [日本語](docs/README.ja.md) | [한국어](docs/README.ko.md) | [Español](docs/README.es.md) | [Français](docs/README.fr.md) | [Deutsch](docs/README.de.md) | [Português](docs/README.pt.md) | [Русский](docs/README.ru.md)
 
@@ -10,7 +15,7 @@ English | [简体中文](docs/README.zh-CN.md) | [繁體中文](docs/README.zh-T
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#supported-languages)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Review proposed or completed changes in a diff viewer, or compare two versions of a file or directory.
+</div>
 
 `diff-review` prepares verifiable `Before` and `After` snapshots, opens them in your chosen viewer (offline HTML via Pierre Diffs, local web UI via difit, Beyond Compare, or VS Code), and checks whether you edited `After` before the agent applies the approved changes.
 

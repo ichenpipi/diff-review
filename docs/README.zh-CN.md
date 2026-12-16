@@ -1,6 +1,11 @@
-<img src="../assets/logo.svg" alt="diff-review logo" width="72" height="72">
+<!-- markdownlint-disable-next-line MD041 -->
+<div align="center">
+
+<img src="../assets/logo.svg" alt="diff-review logo" width="88" height="88">
 
 # diff-review
+
+在差异查看器里审阅拟议改动或已完成改动，也可以比较文件或目录的两个版本。
 
 [English](../README.md) | 简体中文 | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
@@ -10,7 +15,7 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#支持的语言)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-在差异查看器里审阅拟议改动或已完成改动，也可以比较文件或目录的两个版本。
+</div>
 
 `diff-review` 会把改动整理为可核验的 `Before` 与 `After` 快照，在你习惯的查看器中打开（Pierre Diffs 离线 HTML 报告、difit 本地网页、Beyond Compare 或 VS Code），并在 Agent 应用改动前检查你是否在审阅期间手工修改了 `After`。
 

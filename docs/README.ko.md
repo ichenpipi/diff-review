@@ -1,6 +1,11 @@
-<img src="../assets/logo.svg" alt="diff-review logo" width="72" height="72">
+<!-- markdownlint-disable-next-line MD041 -->
+<div align="center">
+
+<img src="../assets/logo.svg" alt="diff-review logo" width="88" height="88">
 
 # diff-review
+
+Diff 뷰어에서 제안된 변경 사항이나 완료된 변경 사항을 검토하고, 파일 또는 디렉터리의 두 버전을 비교할 수 있는 Agent 스킬입니다.
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | 한국어 | [Español](README.es.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Português](README.pt.md) | [Русский](README.ru.md)
 
@@ -10,7 +15,7 @@
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#지원-언어)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
-Diff 뷰어에서 제안된 변경 사항이나 완료된 변경 사항을 검토하고, 파일 또는 디렉터리의 두 버전을 비교할 수 있는 Agent 스킬입니다.
+</div>
 
 `diff-review`는 검증 가능한 `Before`와 `After` 스냅샷을 준비해 원하는 뷰어(Pierre Diffs 오프라인 HTML, difit 로컬 웹 UI, Beyond Compare, VS Code)로 열고, 에이전트가 승인된 변경을 적용하기 전에 `After`에 수동 수정이 있었는지 확인합니다.
 
