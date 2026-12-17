@@ -31,9 +31,11 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import open_beyond_compare  # noqa: E402
+import open_difit  # noqa: E402
 import open_review  # noqa: E402
 import open_vscode  # noqa: E402
 import review_after  # noqa: E402
+import review_markdown  # noqa: E402
 import review_node  # noqa: E402
 import review_patch  # noqa: E402
 
@@ -413,6 +415,375 @@ class DiffReviewScriptsTestCase(unittest.TestCase):
             with patch("review_node.subprocess.run", return_value=old_proc):
                 with self.assertRaisesRegex(ValueError, "Found v20.19.0"):
                     review_node.resolve_node((22, 0))
+
+    def test_new_flags_validation_auto_selection_and_output_path_guards(self) -> None:
+        """
+        验证 --no-open、--output、--wait、--markdown-file 的参数校验、自动查看器筛选与输出路径防护。
+        """
+        before = self.workspace / "before_dir"
+        after = self.workspace / "after_dir"
+        before.mkdir()
+        after.mkdir()
+        (before / "a.txt").write_bytes(b"old\n")
+        (after / "a.txt").write_bytes(b"new\n")
+
+        # 全部不兼容或互斥参数组合均应以退出码 2 明确拒绝。
+        invalid_invocations = (
+            [str(before), str(after), "--markdown-file", str(self.workspace / "m1.md"), "--patch-file", str(self.workspace / "p.patch")],
+            [str(before), str(after), "--markdown-file", str(self.workspace / "m2.md"), "--viewer", "pierre-diffs"],
+            [str(before), str(after), "--markdown-file", str(self.workspace / "m3.md"), "--wait"],
+            [str(before), str(after), "--markdown-file", str(self.workspace / "m4.md"), "--no-open"],
+            [str(before), str(after), "--markdown-file", str(self.workspace / "m5.md"), "--output", str(self.workspace / "o.html")],
+            [str(before), str(after), "--markdown-file", str(self.workspace / "m6.md"), "--language", "zh-CN"],
+            [str(before), str(after), "--markdown-file", str(self.workspace / "m7.md"), "--executable", str(before / "a.txt")],
+            [str(before), str(after), "--patch-file", str(self.workspace / "p1.patch"), "--wait"],
+            [str(before), str(after), "--patch-file", str(self.workspace / "p2.patch"), "--no-open"],
+            [str(before), str(after), "--patch-file", str(self.workspace / "p3.patch"), "--output", str(self.workspace / "o.html")],
+            [str(before), str(after), "--viewer", "pierre-diffs", "--wait"],
+            [str(before), str(after), "--wait", "--no-open"],
+            [str(before), str(after), "--wait", "--output", str(self.workspace / "o.html")],
+            [str(before), str(after), "--wait", "--language", "zh-CN"],
+            [str(before), str(after), "--viewer", "beyond-compare", "--no-open"],
+            [str(before), str(after), "--viewer", "vscode", "--output", str(self.workspace / "o.html")],
+            [str(before), str(after), "--viewer", "difit", "--no-open"],
+        )
+        for cli_args in invalid_invocations:
+            with self.subTest(cli_args=cli_args):
+                proc = self.run_script("open_review.py", *cli_args)
+                self.assertEqual(proc.returncode, 2)
+
+        # 输出路径不得落在 Before 或 After 快照目录内部。
+        inside_before = before / "nested" / "out.md"
+        inside_after = after / "out.patch"
+        for cli_args in (
+            [str(before), str(after), "--markdown-file", str(inside_before)],
+            [str(before), str(after), "--patch-file", str(inside_after)],
+            [str(before), str(after), "--viewer", "pierre-diffs", "--no-open", "--output", str(before / "report.html")],
+        ):
+            with self.subTest(inside=cli_args):
+                proc = self.run_script("open_review.py", *cli_args)
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("outside both Before and After snapshots", proc.stderr)
+        self.assertFalse(inside_before.exists())
+        self.assertFalse(inside_after.exists())
+
+        # 自动选择查看器应按新特性准确收敛候选集。
+        observed: list[tuple[str, ...]] = []
+
+        def fake_select(candidates: tuple[str, ...]) -> tuple[str, str]:
+            """记录本次候选列表并提前中止后续启动。"""
+            observed.append(candidates)
+            raise ValueError("stop")
+
+        with patch("open_review.select_viewer", side_effect=fake_select):
+            for kwargs in (
+                {"open_browser": False},
+                {"output_path": self.workspace / "out.html"},
+                {"wait": True},
+                {"wait": True, "title": "Review"},
+            ):
+                with self.assertRaises(ValueError):
+                    open_review.open_comparison(None, None, before, after, **kwargs)
+
+        self.assertEqual(
+            observed,
+            [
+                ("pierre-diffs",),
+                ("pierre-diffs",),
+                ("difit", "beyond-compare", "vscode"),
+                ("beyond-compare", "vscode"),
+            ],
+        )
+
+        # Python API 直接调用时也应拦截 wait 与 Pierre 专属参数的冲突。
+        with self.assertRaisesRegex(ValueError, "--wait is not supported"):
+            open_review.open_comparison(None, None, before, after, wait=True, open_browser=False)
+
+    def test_wait_mode_and_startup_checks_for_difit_beyond_compare_and_vscode(self) -> None:
+        """
+        使用隔离 Python 子进程桩验证 difit、Beyond Compare、VS Code 的 --wait 行为、就绪输出刷新与启动报错。
+        """
+        before = self.workspace / "left.txt"
+        after = self.workspace / "right.txt"
+        before.write_bytes(b"line1\n")
+        after.write_bytes(b"line2\n")
+        patch_bytes = review_patch.create_patch(before, after)
+
+        # 1) 验证 difit：启动即崩溃抛错；等待模式先触发 on_launched 再阻塞至放行退出。
+        crash_entry = self.workspace / "fake_difit_crash.py"
+        crash_entry.write_text("import sys\nsys.stderr.write('bind failed\\n')\nsys.exit(3)\n", encoding="utf-8")
+        with patch.object(open_difit, "ENTRY", crash_entry):
+            with patch.object(open_difit, "STARTUP_CHECK_SECONDS", 0.3):
+                with self.assertRaisesRegex(ValueError, "bind failed"):
+                    open_difit.open_comparison(sys.executable, patch_bytes)
+
+        difit_release = self.workspace / "difit_release.flag"
+        difit_seen = self.workspace / "difit_seen.txt"
+        wait_entry = self.workspace / "fake_difit_wait.py"
+        wait_entry.write_text(
+            "import pathlib, sys, time\n"
+            f"pathlib.Path({str(difit_seen)!r}).write_bytes(sys.stdin.buffer.read())\n"
+            f"flag = pathlib.Path({str(difit_release)!r})\n"
+            "deadline = time.monotonic() + 5\n"
+            "while not flag.exists() and time.monotonic() < deadline:\n"
+            "    time.sleep(0.05)\n",
+            encoding="utf-8",
+        )
+        difit_callbacks: list[dict] = []
+
+        def on_difit_launched(payload: dict) -> None:
+            """确认回调发生在子进程退出前，随后放行子进程结束等待。"""
+            difit_callbacks.append(dict(payload))
+            difit_release.write_text("go", encoding="utf-8")
+
+        with patch.object(open_difit, "ENTRY", wait_entry):
+            with patch.object(open_difit, "STARTUP_CHECK_SECONDS", 0.15):
+                difit_result = open_difit.open_comparison(
+                    sys.executable,
+                    patch_bytes,
+                    wait=True,
+                    on_launched=on_difit_launched,
+                )
+        self.assertEqual(len(difit_callbacks), 1)
+        self.assertTrue(difit_callbacks[0]["waiting"])
+        self.assertEqual(difit_result["status"], "launched")
+        self.assertIn(b"-line1", difit_seen.read_bytes())
+        self.assertIn(b"+line2", difit_seen.read_bytes())
+
+        # 2) 验证 Beyond Compare：--wait 自动附加 solo 参数、先刷新 JSON 再阻塞；非 wait 识别崩溃与 0 码转交。
+        bc_args_file = self.workspace / "bc_args.json"
+        bc_release = self.workspace / "bc_release.flag"
+        bc_stub = self.workspace / "fake_bc.py"
+        bc_stub.write_text(
+            "import json, pathlib, sys, time\n"
+            f"pathlib.Path({str(bc_args_file)!r}).write_text(json.dumps(sys.argv[1:]), encoding='utf-8')\n"
+            f"flag = pathlib.Path({str(bc_release)!r})\n"
+            "deadline = time.monotonic() + 5\n"
+            "while not flag.exists() and time.monotonic() < deadline:\n"
+            "    time.sleep(0.05)\n",
+            encoding="utf-8",
+        )
+        bc_callbacks: list[dict] = []
+        original_bc_open = open_beyond_compare.open_comparison
+        real_popen = subprocess.Popen
+
+        def fake_bc_popen(
+            _executable: str,
+            left_path: Path,
+            right_path: Path,
+            title: str = "",
+            *,
+            solo: bool = False,
+        ) -> subprocess.Popen:
+            """把假 Beyond Compare 命令路由到 Python 桩脚本，保留真实参数构造。"""
+            def intercept_popen(cmd: list[str], **kwargs: object) -> subprocess.Popen:
+                return real_popen([sys.executable, str(bc_stub), *cmd[1:]], **kwargs)
+
+            with patch.object(open_beyond_compare.subprocess, "Popen", side_effect=intercept_popen):
+                return original_bc_open("BCompare.exe", left_path, right_path, title, solo=solo)
+
+        def on_bc_launched(payload: dict) -> None:
+            """在等待阶段放行假 Beyond Compare 进程退出。"""
+            bc_callbacks.append(dict(payload))
+            bc_release.write_text("go", encoding="utf-8")
+
+        with patch.object(open_beyond_compare, "open_comparison", side_effect=fake_bc_popen):
+            with patch.object(open_beyond_compare, "WAIT_STARTUP_CHECK_SECONDS", 0.1):
+                bc_result = open_beyond_compare.launch_comparison(
+                    "BCompare.exe",
+                    before,
+                    after,
+                    "Title",
+                    wait=True,
+                    on_launched=on_bc_launched,
+                )
+        self.assertEqual(len(bc_callbacks), 1)
+        self.assertTrue(bc_result["waiting"])
+        recorded_bc_args = json.loads(bc_args_file.read_text(encoding="utf-8"))
+        expected_solo = "/solo" if os.name == "nt" else "-solo"
+        self.assertIn(expected_solo, recorded_bc_args)
+
+        # 非 wait 模式下：0 码快速转交正常返回 launched；非 0 码立刻抛 ValueError。
+        bc_handoff = self.workspace / "fake_bc_handoff.py"
+        bc_handoff.write_text("import sys, time\ntime.sleep(0.05)\nsys.exit(0)\n", encoding="utf-8")
+        bc_fail = self.workspace / "fake_bc_fail.py"
+        bc_fail.write_text("import sys\nsys.exit(9)\n", encoding="utf-8")
+        with patch.object(open_beyond_compare, "HANDOFF_CHECK_SECONDS", 0.5):
+            with patch.object(
+                open_beyond_compare,
+                "open_comparison",
+                side_effect=lambda *_a, **_kw: subprocess.Popen([sys.executable, str(bc_handoff)]),
+            ):
+                handoff_result = open_beyond_compare.launch_comparison("BCompare.exe", before, after)
+            self.assertEqual(handoff_result["status"], "launched")
+            with patch.object(
+                open_beyond_compare,
+                "open_comparison",
+                side_effect=lambda *_a, **_kw: subprocess.Popen([sys.executable, str(bc_fail)]),
+            ):
+                with self.assertRaisesRegex(ValueError, "exited immediately"):
+                    open_beyond_compare.launch_comparison("BCompare.exe", before, after)
+
+        # 3) 验证 VS Code --wait：不派生 helper、先回调就绪结果、删除 marker 后自动回收 launch_dir。
+        vscode_stub = self.workspace / "fake_vscode.py"
+        vscode_stub.write_text(
+            "import pathlib, sys, time\n"
+            "args = sys.argv[1:]\n"
+            "marker_path = pathlib.Path(args[args.index('--waitMarkerFilePath') + 1])\n"
+            "time.sleep(0.25)\n"
+            "marker_path.unlink(missing_ok=True)\n",
+            encoding="utf-8",
+        )
+        vscode_callbacks: list[dict] = []
+        real_popen = subprocess.Popen
+
+        def fake_vscode_popen(cmd: list[str], **kwargs: object) -> subprocess.Popen:
+            """用 Python 桩替换 VS Code 本体，验证 --waitMarkerFilePath 前台等待与回收。"""
+            return real_popen([sys.executable, str(vscode_stub), *cmd[1:]], **kwargs)
+
+        with patch.object(open_vscode, "launch_review", side_effect=AssertionError("must not spawn helper")):
+            with patch.object(open_vscode.subprocess, "Popen", side_effect=fake_vscode_popen):
+                vscode_result = open_vscode.open_comparison(
+                    "Code.exe",
+                    before,
+                    after,
+                    "VS Code Wait",
+                    wait=True,
+                    on_launched=lambda payload: vscode_callbacks.append(dict(payload)),
+                )
+        self.assertEqual(len(vscode_callbacks), 1)
+        self.assertTrue(vscode_callbacks[0]["waiting"])
+        self.assertEqual(vscode_result["status"], "launched")
+        launch_dir = Path(vscode_result["status_file"]).parent.parent
+        self.assertFalse(launch_dir.exists())
+
+    def test_markdown_file_export_all_change_types_special_paths_and_formatting(self) -> None:
+        """
+        验证 --markdown-file 的 CLI 导出、全部文件变更类型、特殊路径、动态围栏与 Markdown 规范合规性。
+        """
+        before = self.workspace / "md_before"
+        after = self.workspace / "md_after"
+        before.mkdir()
+        after.mkdir()
+
+        # 修改文件含三反引号与四反引号以及 ++ / -- 前缀行，验证动态围栏与准确行数统计。
+        (before / "docs guide.md").write_bytes(
+            b"# Title\n```python\n--old\n```\n````text\nkeep\n````\n"
+        )
+        (after / "docs guide.md").write_bytes(
+            b"# Title\n```python\n++new1\n++new2\n```\n````text\nkeep\n````\n"
+        )
+        # 新增文本文件与新增空文件（避免同批删除空文件被 git --find-renames 合并为改名）。
+        (after / "added.txt").write_bytes(b"hello\nworld\n")
+        (after / "empty_new.txt").write_bytes(b"")
+        # 删除文本文件。
+        (before / "removed.txt").write_bytes(b"bye\n")
+        # 纯改名与改名兼改内容。
+        (before / "pure_old.txt").write_bytes(b"same-line-1\nsame-line-2\nsame-line-3\n")
+        (after / "pure_new.txt").write_bytes(b"same-line-1\nsame-line-2\nsame-line-3\n")
+        (before / "rename_old.txt").write_bytes(b"alpha\nbeta\ngamma\ndelta\n")
+        (after / "rename_new.txt").write_bytes(b"alpha\nbeta-edited\ngamma\ndelta\n")
+        # 二进制文件修改与含中文及反引号的路径。
+        (before / "blob.bin").write_bytes(b"\x00\x01\x02\x03")
+        (after / "blob.bin").write_bytes(b"\x00\x01\x04\x05")
+        (after / "中文 `note`.txt").write_bytes(b"ok\n")
+
+        md_output = self.workspace / "review.md"
+        proc = self.run_script(
+            "open_review.py",
+            str(before),
+            str(after),
+            "--markdown-file",
+            str(md_output),
+            "--title",
+            "Release Prep Review",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["status"], "generated")
+        self.assertEqual(Path(payload["markdown"]).resolve(), md_output.resolve())
+        self.assertEqual(payload["files"], 8)
+        # 手算：docs guide.md (+2/-1) + added.txt (+2/-0) + removed.txt (+0/-1)
+        # + rename_new.txt (+1/-1) + 中文 `note`.txt (+1/-0) = +6 / -3。
+        self.assertEqual(payload["additions"], 6)
+        self.assertEqual(payload["deletions"], 3)
+
+        md_text = md_output.read_text(encoding="utf-8")
+        self.assertTrue(md_text.startswith("# Release Prep Review\n\n"))
+        self.assertTrue(md_text.endswith("\n"))
+        self.assertFalse(md_text.endswith("\n\n"))
+        self.assertIn("- **Changed files**: 8 (`+6` / `-3`)", md_text)
+        self.assertIn("## Summary", md_text)
+        # 清爽统一差异省略 diff --git 与 index 头部，普通路径无冗余双引号。
+        self.assertNotIn("diff --git ", md_text)
+        self.assertNotIn("\nindex ", md_text)
+        self.assertIn("--- /dev/null\n+++ b/added.txt\n", md_text)
+        # 含四反引号正文的文件使用五反引号围栏包裹。
+        self.assertIn("`````diff\n", md_text)
+        self.assertIn("Empty file added.", md_text)
+        self.assertIn("Renamed without content changes.", md_text)
+        self.assertIn("Binary file changed.", md_text)
+        self.assertIn("``中文 `note`.txt``", md_text)
+
+        # 单独验证删除空文件的输出（防止与新增空文件共存时被识别为改名）。
+        empty_del_before = self.workspace / "empty_del_before"
+        empty_del_after = self.workspace / "empty_del_after"
+        empty_del_before.mkdir()
+        empty_del_after.mkdir()
+        (empty_del_before / "empty_old.txt").write_bytes(b"")
+        empty_del_md = self.workspace / "empty_del.md"
+        del_proc = self.run_script(
+            "open_review.py",
+            str(empty_del_before),
+            str(empty_del_after),
+            "--markdown-file",
+            str(empty_del_md),
+        )
+        self.assertEqual(del_proc.returncode, 0, del_proc.stderr)
+        self.assertIn("Empty file deleted.", empty_del_md.read_text(encoding="utf-8"))
+
+        # 目标文件已存在时拒绝覆盖；快照无变化时不创建文件。
+        overwrite = self.run_script("open_review.py", str(before), str(after), "--markdown-file", str(md_output))
+        self.assertEqual(overwrite.returncode, 2)
+        same_dir = self.workspace / "md_same"
+        shutil.copytree(before, same_dir)
+        no_change_md = self.workspace / "none.md"
+        same_proc = self.run_script("open_review.py", str(before), str(same_dir), "--markdown-file", str(no_change_md))
+        self.assertEqual(same_proc.returncode, 0, same_proc.stderr)
+        self.assertEqual(json.loads(same_proc.stdout)["status"], "no-changes")
+        self.assertFalse(no_change_md.exists())
+
+        # 直接校验带竖线、双引号、控制字符路径及文件权限变更的补丁渲染。
+        synthetic_patch = (
+            b'diff --git "a/dir/a|b\\"c.sh" "b/dir/a|b\\"c.sh"\n'
+            b"old mode 100644\n"
+            b"new mode 100755\n"
+            b'diff --git "a/ctrl\\a/\\001f.txt" "b/ctrl\\a/\\001f.txt"\n'
+            b"index 1111111..2222222 100644\n"
+            b'--- "a/ctrl\\a/\\001f.txt"\n'
+            b'+++ "b/ctrl\\a/\\001f.txt"\n'
+            b"@@ -1 +1 @@\n"
+            b"-old\n"
+            b"+new\n"
+            b'diff --git "a/exec.sh" "b/exec.sh"\n'
+            b"old mode 100644\n"
+            b"new mode 100755\n"
+            b"index 1111111..2222222\n"
+            b'--- "a/exec.sh"\n'
+            b'+++ "b/exec.sh"\n'
+            b"@@ -1 +1 @@\n"
+            b"-echo old\n"
+            b"+echo new\n"
+        )
+        rendered, stats = review_markdown.render_markdown_review(synthetic_patch)
+        self.assertEqual(stats, {"files": 3, "additions": 2, "deletions": 2})
+        self.assertIn('| `dir/a\\|b"c.sh` | Mode changed | `100644` -> `100755` |', rendered)
+        self.assertIn("File mode changed: `100644` -> `100755`.", rendered)
+        self.assertIn("--- a/exec.sh\n+++ b/exec.sh\n", rendered)
+        self.assertNotIn("\x07", rendered)
+        self.assertNotIn("\x01", rendered)
+        self.assertIn('--- "a/ctrl\\a/\\001f.txt"\n+++ "b/ctrl\\a/\\001f.txt"\n', rendered)
+        self.assertIn("| `ctrl\\a/\\001f.txt` | Modified | `+1` / `-1` |", rendered)
 
 
 if __name__ == "__main__":

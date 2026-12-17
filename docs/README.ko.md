@@ -11,7 +11,7 @@ Diff 뷰어에서 제안된 변경 사항이나 완료된 변경 사항을 검�
 
 [![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#뷰어-및-요구-사항)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch%20%2B%20md-indigo.svg)](#뷰어-및-요구-사항)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#지원-언어)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
@@ -25,7 +25,7 @@ Diff 뷰어에서 제안된 변경 사항이나 완료된 변경 사항을 검�
 
 - 제안된 수정 사항을 임시 `Before` 및 `After` 스냅샷에 담아 두므로 승인 전까지 작업 트리를 건드리지 않습니다.
 - 차이를 표시하기 전에 `review_after.py record`로 `After` 매니페스트를 기록하고 적용 전에 `check`로 다시 확인해, 뷰어에서 `After`를 수정했다면 그 패치를 반환합니다.
-- 데스크톱과 모바일 브라우저에서 오프라인으로 열리는 단일 HTML 보고서(Pierre Diffs), 로컬 데스크톱 앱(`difit`, Beyond Compare, VS Code), 또는 뷰어가 없을 때 표준 Git 패치 내보내기를 지원합니다.
+- 데스크톱과 모바일 브라우저에서 오프라인으로 열리는 단일 HTML 보고서(Pierre Diffs), 로컬 데스크톱 앱(`difit`, Beyond Compare, VS Code), 또는 뷰어가 없을 때 파일별 Markdown diff 및 표준 Git 패치 내보내기를 지원합니다.
 
 ## 빠른 시작
 
@@ -87,8 +87,9 @@ Python 스크립트는 Python 3.8 이상 표준 라이브러리만 사용합니�
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | 설치된 Beyond Compare 및 데스크톱 세션. |
 | [VS Code](../references/vscode.md) | `vscode` | 설치된 VS Code 1.96+ 및 데스크톱 세션(Linux에서는 비-Snap 빌드 사용). |
 | [패치 내보내기](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
+| [Markdown diff 내보내기](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. `--title`을 지원하며 파일별 unified diff를 출력합니다. |
 
-웹 뷰어의 npm 패키지를 미리 설치하려면 스킬 디렉터리에서 해당 가이드의 `npm ci` 명령을 실행하세요. 실행 시 패키지가 없으면 에이전트가 가이드에 따라 설치한 뒤 다시 시도합니다. 데스크톱 뷰어와 런타임은 시스템에 이미 설치된 항목을 사용합니다.
+웹 뷰어의 npm 패키지를 미리 설치하려면 스킬 디렉터리에서 해당 가이드의 `npm ci` 명령을 실행하세요. 실행 시 패키지가 없으면 에이전트가 가이드에 따라 설치한 뒤 다시 시도합니다. 데스크톱 뷰어와 런타임은 시스템에 이미 설치된 항목을 사용합니다. 명령 종료 시 하위 프로세스 트리가 정리되는 실행 환경에서는 Pierre Diffs에 `--no-open`(선택적으로 `--output`)을 전달해 오프라인 HTML만 생성하거나, `difit`·Beyond Compare·VS Code에 `--wait`를 지정해 호스트 백그라운드 작업으로 유지하거나, Markdown diff 또는 패치를 직접 내보내세요.
 
 ## 지원 언어
 
@@ -107,16 +108,18 @@ Pierre Diffs 보고서를 생성할 때 `--language <code>`로 초기 언어를 
 HTML을 공유하기 전에 포함된 내용을 확인하세요.
 
 - 기본적으로 압축 후 크기가 작은 변경 파일부터 전체 내용을 포함합니다(전체 파일 추가 한도 1 MiB, 보고서 총 예산 4 MiB). 차이와 기본 컨텍스트만 포함하려면 `--diff-only`, 모든 변경된 텍스트 파일의 전체 내용을 포함하려면 `--include-full-files`를 사용합니다.
+- 브라우저를 열지 않고 오프라인 HTML만 생성하려면 `--no-open`을, 두 스냅샷 바깥의 새 파일로 저장하려면 `--output "review.html"`을 전달하세요.
 - `--original-path`를 전달하면 원본 절대 경로 복사 기능이 활성화되며 해당 로컬 경로가 HTML에 기록됩니다.
 - 모든 조작법과 용량 제한은 [Pierre Diffs 가이드](../references/pierre-diffs.md)를 참고하세요.
 
-표준 Git 패치가 필요하면 두 스냅샷 바깥의 새 파일로 내보내세요.
+표준 Git 패치나 파일별 Markdown diff가 필요하면 두 스냅샷 바깥의 새 파일로 내보내세요.
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
+python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-스크립트는 패치 경로를 JSON으로 출력합니다. 전체 에이전트 워크플로는 [SKILL.md](../SKILL.md)를 참고하세요.
+스크립트는 출력 파일 경로를 JSON으로 반환합니다(Markdown 내보내기 시 변경 파일 수와 추가·삭제 줄 수도 함께 반환). 전체 에이전트 워크플로는 [SKILL.md](../SKILL.md)를 참고하세요.
 
 ## 저장소 구조
 
@@ -126,7 +129,7 @@ diff-review/
 ├── README.md                   # 영문 문서
 ├── docs/                       # 다국어 README (9개 언어)
 ├── references/                 # 뷰어별 가이드 (EN + zh-CN)
-├── scripts/                    # Python 3.8+ 실행·스냅샷 검증·패치 스크립트
+├── scripts/                    # Python 3.8+ 실행·스냅샷 검증·패치·Markdown 내보내기 스크립트
 ├── tests/                      # Python·문서·Pierre Diffs 자동 테스트
 └── assets/
     ├── logo.svg / logo.png     # 스킬 아이콘 에셋

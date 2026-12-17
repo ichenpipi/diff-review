@@ -16,6 +16,8 @@ Split layout, narrow-window layout, and trim-whitespace settings are written to 
 
 Read the returned `status_file`. The `opened` status means the extension found the tab. Closing or reloading the review window cleans up the temporary workspace, extension, and status file. On Windows, the launcher also cleans up when the actual VS Code host process exits. The caller owns the two original snapshots. After reloading, use those snapshots to reopen the comparison.
 
+In execution environments that terminate child processes when a command exits, the default detached helper process is killed when the command finishes, which can terminate a cold-started window and leak the temporary launch directory. Pass `--wait` to skip the detached helper, print and flush the launch JSON (including `status_file` and `"waiting": true`), and block in the foreground until the review window closes and cleans up the temporary directory, pairing with a host background or daemon command.
+
 When the snapshots change, return to the original tab and verify the new contents. Directory changes are collected at startup. Reopen the comparison with the same snapshots if the tab is closed or cannot load the update.
 
 Before reporting that the review is ready, confirm that `Before` is on the left, `After` is on the right, and the file list matches the proposal. Check indentation and trailing whitespace if they changed. A change to line endings alone, such as CRLF to LF, may have no visible marker. Report any failure to open or verify the view.

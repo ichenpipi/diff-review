@@ -35,10 +35,15 @@ def open_comparison(
     directory: bool = False,
     full_patch: bytes | None = None,
     limit_full_files: bool = False,
+    open_browser: bool = True,
+    output_path: Path | None = None,
 ) -> dict:
     """
-    生成并打开离线报告，返回报告路径。original_path 是原项目位置。
-    full_patch 提供可选的完整上下文。limit_full_files 为真时，按报告字节数选择要嵌入的文件。
+    生成离线报告并按需在默认浏览器中打开，返回状态与报告路径。
+
+    original_path 是原项目位置；full_patch 提供可选的完整上下文；
+    limit_full_files 为真时按报告字节数选择要嵌入的文件；
+    open_browser 为假时仅生成报告不启动浏览器；output_path 指定独占写入目标。
     """
 
     # 新增、删除或改名的目标在项目中可能暂时不存在。绝对化时保留项目里的符号链接路径。
@@ -73,14 +78,23 @@ def open_comparison(
         raise ValueError(message or f"Pierre Diffs could not render the patch ({result.returncode}).")
 
     # 浏览器关闭后报告仍可重新打开，因此保留文件并返回其位置；写入失败时清理残留文件。
-    report = tempfile.NamedTemporaryFile(prefix="diff-review-", suffix=".html", delete=False)
-    path = Path(report.name)
+    if output_path is not None:
+        path = output_path.expanduser().absolute()
+        report = path.open("xb")
+    else:
+        report = tempfile.NamedTemporaryFile(prefix="diff-review-", suffix=".html", delete=False)
+        path = Path(report.name)
     try:
         with report:
             report.write(result.stdout)
     except OSError:
         path.unlink(missing_ok=True)
         raise
+
+    # 显式跳过浏览器启动时直接返回已生成的离线报告路径。
+    if not open_browser:
+        return {"status": "generated", "report": str(path)}
+
     try:
         opened = webbrowser.open(path.as_uri())
     except (webbrowser.Error, OSError, ValueError):

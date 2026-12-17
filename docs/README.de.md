@@ -11,7 +11,7 @@ Prüfe vorgeschlagene oder durchgeführte Änderungen in einem Diff-Viewer, oder
 
 [![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#viewer-und-voraussetzungen)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch%20%2B%20md-indigo.svg)](#viewer-und-voraussetzungen)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#unterstützte-sprachen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
@@ -25,7 +25,7 @@ Bei Mehrdatei-Änderungen im Chat-Fenster übersieht man leicht Whitespace-Unter
 
 - Vorgeschlagene Änderungen liegen in temporären `Before`- und `After`-Snapshots, sodass dein Arbeitsverzeichnis bis zur Freigabe unverändert bleibt.
 - `review_after.py` erstellt vor der Anzeige ein Manifest von `After` und prüft es vor dem Anwenden erneut; bei manuellen Bearbeitungen im Viewer liefert es einen Patch zurück.
-- Reviews öffnen als einzelne Offline-HTML-Datei im Desktop- oder Mobilbrowser (Pierre Diffs), in lokalen Programmen (`difit`, Beyond Compare, VS Code) oder als Standard-Git-Patch, wenn kein Viewer verfügbar ist.
+- Reviews öffnen als einzelne Offline-HTML-Datei im Desktop- oder Mobilbrowser (Pierre Diffs), in lokalen Programmen (`difit`, Beyond Compare, VS Code) oder werden als dateiweiser Markdown-Diff bzw. Standard-Git-Patch exportiert, wenn kein Viewer verfügbar ist.
 
 ## Schnellstart
 
@@ -87,8 +87,9 @@ Die Python-Skripte benötigen Python 3.8 oder neuer ausschließlich mit der Stan
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Installiertes Beyond Compare und eine Desktop-Sitzung. |
 | [VS Code](../references/vscode.md) | `vscode` | Installiertes VS Code 1.96+ und eine Desktop-Sitzung (unter Linux kein Snap-Build). |
 | [Patch-Export](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
+| [Markdown-Diff-Export](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. Unterstützt `--title` und erzeugt einen dateiweisen Unified Diff. |
 
-Um die npm-Pakete eines Web-Viewers vorab zu installieren, führe den `npm ci`-Befehl aus dem jeweiligen Guide im Skill-Verzeichnis aus. Fehlen Pakete zur Laufzeit, folgt der Agent dem Guide und startet den Viewer erneut. Desktop-Programme und Laufzeitumgebungen werden aus der vorhandenen Systeminstallation genutzt.
+Um die npm-Pakete eines Web-Viewers vorab zu installieren, führe den `npm ci`-Befehl aus dem jeweiligen Guide im Skill-Verzeichnis aus. Fehlen Pakete zur Laufzeit, folgt der Agent dem Guide und startet den Viewer erneut. Desktop-Programme und Laufzeitumgebungen werden aus der vorhandenen Systeminstallation genutzt. In Umgebungen, die Kindprozesse beim Beenden eines Befehls abbrechen, übergib `--no-open` (optional mit `--output`) für eine reine Offline-HTML-Ausgabe mit Pierre Diffs, nutze `--wait` für `difit`, Beyond Compare oder VS Code in einem Hintergrundprozess des Hosts, oder exportiere direkt als Markdown-Diff bzw. Git-Patch.
 
 ## Unterstützte Sprachen
 
@@ -107,16 +108,18 @@ Fordere für Offline- oder Mobil-Reviews einen Pierre-Diffs-HTML-Bericht an:
 Prüfe vor dem Weitergeben, was in der HTML-Datei enthalten ist:
 
 - Standardmäßig bettet der Bericht die kleinsten geänderten Dateien vollständig ein (bis zu 1 MiB Volltext-Kontext innerhalb eines Gesamtbudgets von 4 MiB). Mit `--diff-only` bleiben nur der Diff und der übliche Kontext enthalten; `--include-full-files` bettet alle geänderten Textdateien vollständig ein.
+- Mit `--no-open` wird die Offline-HTML-Datei ohne Browserstart erzeugt; mit `--output "review.html"` wird sie in eine neue Datei außerhalb beider Snapshots geschrieben.
 - `--original-path` aktiviert das Kopieren der ursprünglichen absoluten Pfade und schreibt diesen lokalen Pfad in die HTML-Datei.
 - Alle Bedienelemente und Größenlimits beschreibt der [Pierre Diffs-Guide](../references/pierre-diffs.md).
 
-Um stattdessen einen Standard-Git-Patch zu exportieren, schreibe ihn in eine neue Datei außerhalb beider Snapshots:
+Um stattdessen einen Standard-Git-Patch oder einen dateiweisen Markdown-Diff zu exportieren, schreibe ihn in eine neue Datei außerhalb beider Snapshots:
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
+python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-Das Skript gibt den Patch-Pfad als JSON aus. Der vollständige Ablauf steht in [SKILL.md](../SKILL.md).
+Das Skript gibt den Ausgabepfad als JSON aus (beim Markdown-Export inklusive Datei-, Einfüge- und Löschzählung). Der vollständige Ablauf steht in [SKILL.md](../SKILL.md).
 
 ## Repository-Aufbau
 
@@ -126,7 +129,7 @@ diff-review/
 ├── README.md                   # Englische Dokumentation
 ├── docs/                       # Übersetzte READMEs (9 Sprachen)
 ├── references/                 # Viewer-Guides (EN + zh-CN)
-├── scripts/                    # Python 3.8+ Start-, Snapshot- und Patch-Skripte
+├── scripts/                    # Python 3.8+ Start-, Snapshot-, Patch- und Markdown-Export-Skripte
 ├── tests/                      # Automatisierte Python-, Dokumentations- und Pierre-Diffs-Tests
 └── assets/
     ├── logo.svg / logo.png     # Skill-Icons

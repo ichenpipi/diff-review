@@ -11,7 +11,7 @@
 
 [![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#ビューアと動作要件)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch%20%2B%20md-indigo.svg)](#ビューアと動作要件)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#対応言語)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
@@ -25,7 +25,7 @@
 
 - 提案中の変更を一時的な `Before` / `After` スナップショットにまとめるため、承認前に対象の作業ツリーを変更しません。
 - 表示前に `review_after.py record` で `After` のマニフェストを記録し、適用前に `check` で照合します。ビューア上で `After` を手動修正した場合は差分パッチを返します。
-- PC やスマートフォンのブラウザでオフライン表示できる単一 HTML レポート（Pierre Diffs）、ローカルの difit・Beyond Compare・VS Code、またはビューアが使えない環境向けの標準 Git パッチ出力に対応します。
+- PC やスマートフォンのブラウザでオフライン表示できる単一 HTML レポート（Pierre Diffs）、ローカルの difit・Beyond Compare・VS Code、またはビューアが使えない環境向けのファイル別 Markdown 差分や標準 Git パッチ出力に対応します。
 
 ## クイックスタート
 
@@ -87,8 +87,9 @@ Python スクリプトは Python 3.8 以降の標準ライブラリのみで動�
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Beyond Compare 本体とデスクトップセッション。 |
 | [VS Code](../references/vscode.md) | `vscode` | VS Code 1.96 以降とデスクトップセッション（Linux は非 Snap 版を使用）。 |
 | [パッチ出力](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git。 |
+| [Markdown 差分出力](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。`--title` に対応し、ファイル別の unified diff を出力します。 |
 
-Web ビューアの npm パッケージを事前に導入する場合は、スキルディレクトリで各ガイドの `npm ci` コマンドを実行します。不足している場合は実行時にエージェントがガイドに従って導入し再試行します。デスクトップアプリやランタイムは既存のシステム環境を使用します。
+Web ビューアの npm パッケージを事前に導入する場合は、スキルディレクトリで各ガイドの `npm ci` コマンドを実行します。不足している場合は実行時にエージェントがガイドに従って導入し再試行します。デスクトップアプリやランタイムは既存のシステム環境を使用します。コマンド終了時に子プロセスツリーが回収される実行環境では、Pierre Diffs に `--no-open`（任意で `--output`）を指定してオフライン HTML のみ生成するか、`difit`・Beyond Compare・VS Code に `--wait` を指定してホストのバックグラウンドタスクで維持するか、Markdown 差分またはパッチを直接出力してください。
 
 ## 対応言語
 
@@ -107,16 +108,18 @@ Pierre Diffs レポート生成時に `--language <code>` で初期言語を指�
 HTML を共有する前に、含まれる内容を確認してください。
 
 - 既定では、圧縮後サイズの小さい変更ファイルから順に全文を埋め込みます（全文の追加上限 1 MiB、レポート合計予算 4 MiB）。差分と通常のコンテキストのみにする場合は `--diff-only`、すべての変更テキストファイル全文を含める場合は `--include-full-files` を指定します。
+- ブラウザを開かずにオフライン HTML のみ生成する場合は `--no-open`、2 つのスナップショット外の新しいファイルへ書き出す場合は `--output "review.html"` を指定します。
 - `--original-path` を渡すと元の絶対パスをコピーできるようになりますが、そのローカルパスが HTML 内に書き込まれます。
 - 詳しい操作方法とサイズ上限は [Pierre Diffs ガイド](../references/pierre-diffs.md) を参照してください。
 
-標準の Git パッチが必要な場合は、2 つのスナップショット外の新しいファイルへ出力します。
+標準の Git パッチやファイル別 Markdown 差分が必要な場合は、2 つのスナップショット外の新しいファイルへ出力します。
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
+python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-スクリプトはパッチのパスを JSON で返します。エージェント向けの詳細な手順は [SKILL.md](../SKILL.md) を参照してください。
+スクリプトは出力ファイルのパスを JSON で返します（Markdown 出力時は変更ファイル数と増減行数も返します）。エージェント向けの詳細な手順は [SKILL.md](../SKILL.md) を参照してください。
 
 ## リポジトリ構成
 
@@ -126,7 +129,7 @@ diff-review/
 ├── README.md                   # 英語ドキュメント
 ├── docs/                       # 多言語 README（9 言語）
 ├── references/                 # ビューア別ガイド（EN + zh-CN）
-├── scripts/                    # Python 3.8+ 起動・スナップショット検証・パッチ生成スクリプト
+├── scripts/                    # Python 3.8+ 起動・スナップショット検証・パッチ・Markdown 出力スクリプト
 ├── tests/                      # Python・ドキュメント・Pierre Diffs 自動テスト
 └── assets/
     ├── logo.svg / logo.png     # スキルアイコン

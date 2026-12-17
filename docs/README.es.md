@@ -11,7 +11,7 @@ Revisa cambios propuestos o aplicados en un visor de diffs, o compara dos versio
 
 [![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#visores-y-requisitos)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch%20%2B%20md-indigo.svg)](#visores-y-requisitos)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#idiomas-admitidos)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
@@ -25,7 +25,7 @@ Revisar cambios de varios archivos dentro de un chat hace fácil pasar por alto 
 
 - Los cambios propuestos se guardan en instantáneas temporales de `Before` y `After`, dejando tu árbol de trabajo intacto hasta que los apruebes.
 - `review_after.py` registra un manifiesto de `After` antes de mostrar el diff y lo comprueba de nuevo antes de aplicar los cambios, devolviendo un parche si editaste `After` en el visor.
-- Las revisiones se abren como un único archivo HTML sin conexión en navegadores de escritorio o móvil (Pierre Diffs), en aplicaciones locales (`difit`, Beyond Compare, VS Code), o como un parche estándar de Git cuando no hay visor disponible.
+- Las revisiones se abren como un único archivo HTML sin conexión en navegadores de escritorio o móvil (Pierre Diffs), en aplicaciones locales (`difit`, Beyond Compare, VS Code), o se exportan como diff en Markdown por archivo o parche estándar de Git cuando no hay visor disponible.
 
 ## Inicio rápido
 
@@ -87,8 +87,9 @@ Los scripts de Python requieren Python 3.8 o posterior con módulos de la biblio
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Beyond Compare instalado y sesión de escritorio. |
 | [VS Code](../references/vscode.md) | `vscode` | VS Code 1.96+ instalado y sesión de escritorio (usa una compilación que no sea Snap en Linux). |
 | [Exportar parche](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
+| [Exportar diff en Markdown](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. Admite `--title` y genera un diff unificado por archivo. |
 
-Para preinstalar los paquetes npm de un visor web, ejecuta el comando `npm ci` de su guía desde el directorio de la skill. Si faltan dependencias al ejecutarlo, el agente sigue la guía y vuelve a intentarlo. Los visores de escritorio y los entornos de ejecución se detectan en tu sistema actual.
+Para preinstalar los paquetes npm de un visor web, ejecuta el comando `npm ci` de su guía desde el directorio de la skill. Si faltan dependencias al ejecutarlo, el agente sigue la guía y vuelve a intentarlo. Los visores de escritorio y los entornos de ejecución se detectan en tu sistema actual. En entornos que finalizan los procesos hijos al terminar un comando, pasa `--no-open` (y opcionalmente `--output`) a Pierre Diffs para generar solo el HTML sin conexión, pasa `--wait` con `difit`, Beyond Compare o VS Code dentro de una tarea en segundo plano del host, o exporta directamente un diff en Markdown o un parche Git.
 
 ## Idiomas admitidos
 
@@ -107,16 +108,18 @@ Para revisar sin conexión o desde un móvil, pide un informe HTML de Pierre Dif
 Antes de compartir el archivo HTML, comprueba qué incluye:
 
 - De forma predeterminada, el informe incrusta copias completas de los archivos modificados más pequeños (hasta 1 MiB de contexto completo dentro de un presupuesto total de 4 MiB). Usa `--diff-only` para incluir solo el diff con su contexto habitual, o `--include-full-files` para incrustar todos los archivos de texto modificados.
+- Usa `--no-open` para generar el HTML sin conexión sin abrir el navegador y `--output "review.html"` para guardarlo en un archivo nuevo fuera de ambas instantáneas.
 - Pasar `--original-path` permite copiar las rutas absolutas originales, lo que escribe esa ruta local dentro del HTML.
 - Consulta la [guía de Pierre Diffs](../references/pierre-diffs.md) para ver todos los controles y límites.
 
-Para exportar un parche estándar de Git en su lugar, escríbelo en un archivo nuevo fuera de ambas instantáneas:
+Para exportar un parche estándar de Git o un diff en Markdown por archivo, escríbelo en un archivo nuevo fuera de ambas instantáneas:
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
+python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-El script devuelve la ruta del parche en formato JSON. Consulta [SKILL.md](../SKILL.md) para ver el flujo completo del agente.
+El script devuelve la ruta del archivo en formato JSON (y el conteo de archivos, inserciones y eliminaciones al exportar en Markdown). Consulta [SKILL.md](../SKILL.md) para ver el flujo completo del agente.
 
 ## Estructura del repositorio
 
@@ -126,7 +129,7 @@ diff-review/
 ├── README.md                   # Documentación en inglés
 ├── docs/                       # READMEs localizados (9 idiomas)
 ├── references/                 # Guías por visor (EN + zh-CN)
-├── scripts/                    # Scripts Python 3.8+ de lanzamiento, instantáneas y parches
+├── scripts/                    # Scripts Python 3.8+ de lanzamiento, instantáneas, parches y Markdown
 ├── tests/                      # Pruebas automáticas de Python, documentación y Pierre Diffs
 └── assets/
     ├── logo.svg / logo.png     # Iconos de la skill

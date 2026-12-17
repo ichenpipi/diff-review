@@ -13,6 +13,7 @@ import subprocess
 import sys
 from tempfile import mkdtemp
 import time
+from typing import Callable, Optional
 
 if os.name == "nt":
     import _winapi
@@ -212,9 +213,17 @@ def open_windows_review_host(status_file: Path, executable: Path) -> int | None:
     return None
 
 
-def wait_for_review_window(launch_dir: Path, command: list[str]) -> None:
+def run_review_window(
+    launch_dir: Path,
+    command: list[str],
+    *,
+    on_started: Callable[[int], None],
+    on_error: Optional[Callable[[OSError], None]] = None,
+) -> None:
     """
     启动审阅窗口并在审阅结束后回收本次临时目录。
+
+    进程启动成功后立即调用 on_started 通知查看器进程 ID，随后阻塞等待窗口关闭或宿主退出。
     """
     # VS Code 转交启动请求时，启动进程可先退出。标记由实际窗口的宿主移除。
     marker = launch_dir / "window.wait"
@@ -228,15 +237,33 @@ def wait_for_review_window(launch_dir: Path, command: list[str]) -> None:
             stderr=subprocess.DEVNULL,
         )
     except OSError as error:
-        print(json.dumps({"error": str(error)}), flush=True)
-        return
+        remove_review_files(launch_dir)
+        if on_error is not None:
+            on_error(error)
+            return
+        raise
 
-    # 调用方收到查看器 PID 后即可核验窗口，后台进程继续等待审阅结束。
-    print(json.dumps({"pid": process.pid}), flush=True)
+    # 启动后先做极短崩溃检查（仅启动失败才回调 on_error），通过后再通知 PID 并进入等待循环。
     host_handle = None
     status_file = launch_dir / "extension" / "result.json"
     executable = Path(command[0])
     try:
+        try:
+            startup_deadline = time.monotonic() + 0.15
+            while time.monotonic() < startup_deadline:
+                early_code = process.poll()
+                if early_code is not None:
+                    if early_code != 0:
+                        raise OSError(f"VS Code exited immediately ({early_code}).")
+                    break
+                time.sleep(0.03)
+        except OSError as error:
+            if on_error is not None:
+                on_error(error)
+                return
+            raise
+
+        on_started(process.pid)
         while marker.exists() and process.poll() in (None, 0):
             # 复用已有 Windows 实例时，额外等待该实例的主进程退出。
             if os.name == "nt" and host_handle is None:
@@ -250,8 +277,26 @@ def wait_for_review_window(launch_dir: Path, command: list[str]) -> None:
     finally:
         if host_handle is not None:
             _winapi.CloseHandle(host_handle)
+        # 审阅结束后尝试回收即将退出的启动子进程，避免残留未回收句柄或僵尸进程。
+        if process.poll() is None:
+            try:
+                process.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                pass
         # 快照位于调用方提供的路径，这里仅回收本次启动的临时目录。
         remove_review_files(launch_dir)
+
+
+def wait_for_review_window(launch_dir: Path, command: list[str]) -> None:
+    """
+    后台等待子进程入口：启动审阅窗口、向父进程报告 PID，并在审阅结束后回收临时目录。
+    """
+    run_review_window(
+        launch_dir,
+        command,
+        on_started=lambda pid: print(json.dumps({"pid": pid}), flush=True),
+        on_error=lambda error: print(json.dumps({"error": str(error)}), flush=True),
+    )
 
 
 def ensure_supported_installation(executable: str) -> None:
@@ -275,9 +320,19 @@ def ensure_supported_installation(executable: str) -> None:
         )
 
 
-def open_comparison(executable: str, before: Path, proposed: Path, title: str = "") -> dict[str, int | str]:
+def open_comparison(
+    executable: str,
+    before: Path,
+    proposed: Path,
+    title: str = "",
+    *,
+    wait: bool = False,
+    on_launched: Optional[Callable[[dict], None]] = None,
+) -> dict:
     """
-    打开对比窗口，返回进程 ID 和结果文件路径。非空标题用作审阅标签页名称。
+    打开对比窗口，返回启动状态、进程 ID 和结果文件路径。非空标题用作审阅标签页名称。
+
+    wait 为真时不派生后台等待子进程，而是直接在前台阻塞直至审阅窗口关闭并回收临时目录。
     """
     compare_directory = before.is_dir()
     if compare_directory:
@@ -338,12 +393,34 @@ def open_comparison(executable: str, before: Path, proposed: Path, title: str = 
             encoding="utf-8",
         )
         command.extend((str(workspace_file), f"--extensionDevelopmentPath={extension_dir}"))
+        status_file_str = str(extension_dir / "result.json")
+        if wait:
+            result: dict = {}
+
+            def notify_started(started_pid: int) -> None:
+                """在 VS Code 启动后立即构造结果并通知调用方刷新输出。"""
+                result.update({
+                    "status": "launched",
+                    "pid": started_pid,
+                    "status_file": status_file_str,
+                    "waiting": True,
+                })
+                if on_launched is not None:
+                    on_launched(result)
+
+            run_review_window(launch_dir, command, on_started=notify_started)
+            return result
+
         pid = launch_review(launch_dir, command)
     except BaseException:
         # 启动前或启动失败时回收已准备的临时目录，启动后由后台进程负责回收。
         remove_review_files(launch_dir)
         raise
-    return {"pid": pid, "status_file": str(extension_dir / "result.json")}
+
+    result = {"status": "launched", "pid": pid, "status_file": status_file_str}
+    if on_launched is not None:
+        on_launched(result)
+    return result
 
 
 if __name__ == "__main__":

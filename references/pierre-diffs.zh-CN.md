@@ -12,6 +12,8 @@ npm ci --ignore-scripts --prefix assets/pierre-diffs
 python -B scripts/open_review.py "<Before 路径>" "<After 路径>" --viewer pierre-diffs --language zh-CN
 ```
 
+需要仅生成离线 HTML 而不拉起浏览器时，传入 `--no-open`（直接返回 `generated`）。需要写入指定新文件时，传入 `--output "<输出路径>/review.html"`（目标须位于两份快照之外，且不覆盖已有文件）。
+
 `--language` 支持 10 种语言：`en`（默认）、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`，并自动识别 `zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`pt-BR` 等常见缩写和地区标签。技能调用时按当前对话语言选择。可以在齿轮菜单中随时切换界面语言。
 
 远程审阅时，请同时发送 HTML 文件和适用的第三方许可声明。HTML 文件内置查看器和补丁，可以在手机或电脑浏览器中离线打开。
@@ -38,6 +40,8 @@ HCL、Terraform 等语法的[第三方许可声明和 MPL 语法源码](../asset
 手机端进入报告时先显示统一差异，可用顶部按钮切换布局。点击文件树图标打开底部文件面板。面板打开时统计默认收起，选择文件后关闭面板并跳到对应差异。
 
 核对内容、改名前后的拼写及空白差异。脚本输出报告路径。返回 `generated` 时，可以分享 HTML 或手动打开。确认浏览器已显示预期报告后，再报告审阅已打开。
+
+在单次命令结束后会回收子进程树的执行环境（例如启用 `KILL_ON_JOB_CLOSE` 的 Windows Job Object，或按命令清理进程组、cgroup 的沙箱）中，返回 `launched` 并不保证浏览器进程存活或已完成交接。此类环境中请优先使用 `--no-open`，并直接把返回的 `report` 路径提供给用户打开或分享；不要仅凭退出码 `0` 就报告浏览器已打开。
 
 提案变更后，用同一对快照路径重新生成报告，并打开新的 HTML 文件。旧报告仍会显示生成时的补丁。
 

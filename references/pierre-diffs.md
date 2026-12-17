@@ -12,6 +12,8 @@ npm ci --ignore-scripts --prefix assets/pierre-diffs
 python -B scripts/open_review.py "<Before path>" "<After path>" --viewer pierre-diffs --language en
 ```
 
+Pass `--no-open` to generate the offline HTML report without launching a browser (returns `generated` directly). Pass `--output "<output path>/review.html"` to write to a specific new file outside both snapshots without overwriting an existing file.
+
 Use `--language` to set the initial UI language. Supported values are `en` (default), `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, and `ru`. Regional tags and common aliases (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `pt-BR`, etc.) normalize automatically. Choose the language that matches the conversation. You can switch languages at any time in the settings menu.
 
 For remote review, send the HTML file with the applicable third-party notices. The HTML contains the viewer and patch and opens offline in a phone or desktop browser.
@@ -38,6 +40,8 @@ The script asks the default browser to open the report. The sidebar shows the ch
 On a phone, the report opens in unified view. Use the top control to switch layouts. Open the file tree from its icon. The file panel initially collapses the summary. Selecting a file closes the panel and jumps to that diff.
 
 Verify the changes, including whitespace and both spellings of renamed files. The script returns the report path. If it returns `generated`, the HTML is ready to share or open manually. Verify the report in a browser before reporting that it is open.
+
+In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), a `launched` status does not guarantee that the browser survived or finished handing off the URL. Prefer `--no-open` in those environments and share the returned `report` path directly instead of assuming a zero exit code opened the browser.
 
 When the proposal changes, generate a new report from the same two snapshot paths and open the new HTML file. The old report still shows the patch it was generated with.
 

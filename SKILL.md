@@ -4,13 +4,13 @@ license: MIT
 compatibility: "Requires Python 3.8+ (standard library only); optional Git, Node.js 22+, Beyond Compare, or VS Code 1.96+ depending on viewer"
 metadata:
   author: ichenpipi
-  version: "1.1.1"
+  version: "1.2.0"
 description: >-
   Show diffs for human review. Use when asked to see what would change,
   see exactly what changed, compare versions of files or directories,
-  or share an offline HTML diff.
+  share an offline HTML diff, or export a Markdown diff or Git patch.
   适用于查看拟议改动、查看具体改了哪里、打开差异对比、
-  比较文件或目录版本，或分享离线 HTML 差异报告。
+  比较文件或目录版本、分享离线 HTML 差异报告，或导出 Markdown 差异与补丁。
 ---
 
 # Diff review
@@ -63,10 +63,10 @@ Use the viewer the user specifies. For remote or mobile review, prefer Pierre Di
 
 | Viewer | `--viewer` | Opens in | Optional arguments |
 | --- | --- | --- | --- |
-| [Pierre Diffs](references/pierre-diffs.md) / [简体中文](references/pierre-diffs.zh-CN.md) | `pierre-diffs` | Browser with a shareable offline HTML report | `--title`, `--language`, `--original-path`, `--include-full-files`, `--diff-only` |
-| [difit](references/difit.md) / [简体中文](references/difit.zh-CN.md) | `difit` | Local server and browser | |
-| [Beyond Compare](references/beyond-compare.md) / [简体中文](references/beyond-compare.zh-CN.md) | `beyond-compare` | Desktop application | `--title`, `--executable` |
-| [VS Code](references/vscode.md) / [简体中文](references/vscode.zh-CN.md) | `vscode` | Editor window | `--title`, `--executable` |
+| [Pierre Diffs](references/pierre-diffs.md) / [简体中文](references/pierre-diffs.zh-CN.md) | `pierre-diffs` | Browser with a shareable offline HTML report | `--title`, `--language`, `--original-path`, `--include-full-files`, `--diff-only`, `--no-open`, `--output` |
+| [difit](references/difit.md) / [简体中文](references/difit.zh-CN.md) | `difit` | Local server and browser | `--wait` |
+| [Beyond Compare](references/beyond-compare.md) / [简体中文](references/beyond-compare.zh-CN.md) | `beyond-compare` | Desktop application | `--title`, `--executable`, `--wait` |
+| [VS Code](references/vscode.md) / [简体中文](references/vscode.zh-CN.md) | `vscode` | Editor window | `--title`, `--executable`, `--wait` |
 
 - If a web viewer reports missing npm dependencies, check its system requirements in the guide. Run the documented install command in the skill directory, then retry the same viewer.
 - Run any bundled viewer that needs no installation according to its guide. Use existing system installations of Beyond Compare, VS Code, Git, Node.js, and npm.
@@ -74,7 +74,13 @@ Use the viewer the user specifies. For remote or mobile review, prefer Pierre Di
 
 Pierre Diffs and difit display the Git patch between the snapshots. They identify binary changes by status. Pierre Diffs, difit, and VS Code directory comparisons return `no-changes` when the snapshots match.
 
-After opening a viewer, use its guide to verify the paths and differences. For remote review, attach the Pierre Diffs HTML report if the host supports attachments. Otherwise provide an accessible report path. A `generated` status means the HTML is ready to share. If you cannot provide a report or verify an interactive comparison, explain the limitation and follow the patch export steps below.
+After opening a viewer, use its guide to verify the paths and differences. Do not assume that a zero exit code or a `launched` status means an interactive window stayed open. In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), choose one of these reliable paths:
+
+- Run `--viewer pierre-diffs --no-open` (optionally with `--output "<output path>/review.html"`) to write the offline HTML report without launching a browser, then share or link the returned `report` path.
+- Run `--viewer difit`, `--viewer beyond-compare`, or `--viewer vscode` with `--wait` inside a host background or daemon command so the host keeps the process alive until review ends; the script prints and flushes one JSON line as soon as the viewer starts, then blocks until it closes.
+- Export a Markdown diff (`--markdown-file`) or Git patch (`--patch-file`) when no interactive viewer can be verified or when the client renders Markdown natively.
+
+For remote review, attach the Pierre Diffs HTML report if the host supports attachments. Otherwise provide an accessible report path. A `generated` status means the HTML is ready to share. If you cannot provide a report or verify an interactive comparison, explain the limitation and follow the export steps below.
 
 ## Export a patch without a viewer
 
@@ -86,15 +92,28 @@ python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After pat
 
 If the host supports file attachments, attach the patch. Otherwise share its accessible path. If Git is missing, explain why patch export is unavailable and provide the snapshot paths.
 
+## Export a Markdown diff without a viewer
+
+When the client renders Markdown natively (such as an IDE preview or Markdown artifact) or cannot open an interactive viewer, export a per-file GFM Markdown diff with Git. Choose a new file outside both snapshots. The script returns `generated`, the `markdown` path, and `files`, `additions`, and `deletions` counts, or `no-changes` when the snapshots match.
+
+```sh
+python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "<output path>/review.md" --title "<review title>"
+```
+
+Each file appears in a summary table and its own section with a clean unified `diff` code block (dynamic backtick fences prevent conflicts with Markdown diffs). Binary changes, empty additions or deletions, pure renames, and file mode changes are noted clearly without empty code blocks. If Git is missing, explain why Markdown export is unavailable and provide the snapshot paths.
+
 ## Viewer arguments
 
 | Argument | Purpose |
 | --- | --- |
-| `--title "<review title>"` | Display a title in a supported viewer. Use the title the user gives you. |
-| `--executable "<executable path>"` | Use a specific desktop executable. Pair this with the corresponding `--viewer`. |
+| `--title "<review title>"` | Display a title in a supported viewer (`pierre-diffs`, `beyond-compare`, `vscode`) or as the top heading in `--markdown-file`. Use the title the user gives you. |
+| `--executable "<executable path>"` | Use a specific desktop executable. Pair this with `--viewer beyond-compare` or `--viewer vscode`. |
 | `--language <language>` | Set the initial language of a Pierre Diffs report. Supports 10 languages: `en` (default), `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`. Common regional tags and aliases (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `pt-BR`, etc.) normalize automatically. |
 | `--original-path "<original project path>"` | Enable copying original absolute paths in Pierre Diffs. For one file, pass its original path. For a directory, pass the corresponding original directory. |
 | `--include-full-files` | Embed all changed text files in the Pierre Diffs report, bypassing the default full-file size budget. |
 | `--diff-only` | Include the diff and its usual context in Pierre Diffs. |
+| `--no-open` | Generate the Pierre Diffs offline HTML report without launching a browser (`status: "generated"`). |
+| `--output "<output path>"` | Write the Pierre Diffs offline HTML report to a specific new file outside both snapshots. |
+| `--wait` | Keep `difit`, `beyond-compare`, or `vscode` running in the foreground after flushing the launch JSON until the review finishes. Not supported with `pierre-diffs`. |
 
 Run `-h` or `--help` for command usage.

@@ -11,7 +11,7 @@
 
 [![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#просмотрщики-и-требования)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch%20%2B%20md-indigo.svg)](#просмотрщики-и-требования)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#поддерживаемые-языки)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
@@ -25,7 +25,7 @@
 
 - Предлагаемые правки хранятся во временных снимках `Before` и `After`, поэтому рабочее дерево остаётся нетронутым до вашего одобрения.
 - `review_after.py` сохраняет манифест `After` перед показом diff и повторно проверяет его перед применением изменений, возвращая патч, если вы отредактировали `After` в просмотрщике.
-- Отчёты открываются в виде одного офлайн HTML-файла в браузере на компьютере или телефоне (Pierre Diffs), в локальных программах (`difit`, Beyond Compare, VS Code) либо экспортируются как стандартный Git-патч при отсутствии просмотрщика.
+- Отчёты открываются в виде одного офлайн HTML-файла в браузере на компьютере или телефоне (Pierre Diffs), в локальных программах (`difit`, Beyond Compare, VS Code) либо экспортируются как пофайловый Markdown-diff или стандартный Git-патч при отсутствии просмотрщика.
 
 ## Быстрый старт
 
@@ -87,8 +87,9 @@ npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Установленный Beyond Compare и графическая сессия. |
 | [VS Code](../references/vscode.md) | `vscode` | Установленный VS Code 1.96+ и графическая сессия (в Linux используйте сборку не из Snap). |
 | [Экспорт патча](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
+| [Экспорт Markdown-diff](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. Поддерживает `--title` и формирует пофайловый unified diff. |
 
-Чтобы заранее установить npm-пакеты веб-просмотрщика, выполните команду `npm ci` из соответствующего руководства в каталоге навыка. Если пакеты отсутствуют при запуске, агент установит их по руководству и повторит попытку. Настольные приложения и среды выполнения используются из уже установленных в системе.
+Чтобы заранее установить npm-пакеты веб-просмотрщика, выполните команду `npm ci` из соответствующего руководства в каталоге навыка. Если пакеты отсутствуют при запуске, агент установит их по руководству и повторит попытку. Настольные приложения и среды выполнения используются из уже установленных в системе. В средах, завершающих дочерние процессы сразу после выхода команды, передайте `--no-open` (и при необходимости `--output`) в Pierre Diffs для генерации только офлайн HTML, используйте `--wait` с `difit`, Beyond Compare или VS Code в фоновой задаче хоста либо экспортируйте Markdown-diff или Git-патч напрямую.
 
 ## Поддерживаемые языки
 
@@ -107,16 +108,18 @@ npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
 Перед отправкой HTML-файла проверьте его содержимое:
 
 - По умолчанию отчёт встраивает полные копии наименьших изменённых файлов (до 1 МиБ полного контекста в пределах общего бюджета 4 МиБ). Передайте `--diff-only`, чтобы оставить только diff и обычный контекст, или `--include-full-files`, чтобы встроить все изменённые текстовые файлы.
+- Передайте `--no-open`, чтобы создать офлайн HTML без запуска браузера, и `--output "review.html"`, чтобы записать его в новый файл вне обоих снимков.
 - Параметр `--original-path` включает копирование исходных абсолютных путей и записывает этот локальный путь в HTML.
 - Все элементы управления и ограничения описаны в [руководстве по Pierre Diffs](../references/pierre-diffs.md).
 
-Чтобы экспортировать стандартный Git-патч, запишите его в новый файл вне обоих снимков:
+Чтобы экспортировать стандартный Git-патч или пофайловый Markdown-diff, запишите его в новый файл вне обоих снимков:
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
+python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-Скрипт возвращает путь к патчу в формате JSON. Полный сценарий работы агента описан в [SKILL.md](../SKILL.md).
+Скрипт возвращает путь к файлу в формате JSON (для Markdown-экспорта также возвращаются число изменённых файлов, добавленных и удалённых строк). Полный сценарий работы агента описан в [SKILL.md](../SKILL.md).
 
 ## Структура репозитория
 
@@ -126,7 +129,7 @@ diff-review/
 ├── README.md                   # Документация на английском
 ├── docs/                       # Локализованные README (9 языков)
 ├── references/                 # Руководства по просмотрщикам (EN + zh-CN)
-├── scripts/                    # Скрипты Python 3.8+ для запуска, снимков и патчей
+├── scripts/                    # Скрипты Python 3.8+ для запуска, снимков, патчей и экспорта Markdown
 ├── tests/                      # Автотесты Python, документации и Pierre Diffs
 └── assets/
     ├── logo.svg / logo.png     # Иконки навыка

@@ -16,6 +16,8 @@ difit listens on `127.0.0.1` and opens its review page in the default browser. U
 
 difit uses the patch it received at startup. When the proposal changes, regenerate the patch from the same two snapshot paths and reopen the review.
 
-Verify the changed files, both spellings of renamed files, and whitespace changes. The script reports `launched` when it starts the difit process. Confirm the expected page in the browser before reporting that the review is open.
+Verify the changed files, both spellings of renamed files, and whitespace changes. The script runs a brief startup check and reports `launched` once the difit process stays alive (exiting with an error if difit crashes immediately). Confirm the expected page in the browser before reporting that the review is open.
+
+In execution environments that terminate child processes when a command exits, returning immediately terminates the local server. Pass `--wait` to print and flush the launch JSON (including `"waiting": true`), then keep the command running in the foreground until the page closes or the process is stopped, pairing with a host background or daemon command to keep the server alive.
 
 [Official demo](https://yoshiko-pg.github.io/difit/) · [Patch input documentation](https://github.com/yoshiko-pg/difit#stdin)

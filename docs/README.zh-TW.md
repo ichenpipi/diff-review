@@ -11,7 +11,7 @@
 
 [![Tests](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml/badge.svg)](https://github.com/ichenpipi/diff-review/actions/workflows/test.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
-[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch-indigo.svg)](#檢視器與環境需求)
+[![Viewers](https://img.shields.io/badge/viewers-4%20%2B%20patch%20%2B%20md-indigo.svg)](#檢視器與環境需求)
 [![Languages](https://img.shields.io/badge/languages-10-teal.svg)](#支援語言)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
 
@@ -25,7 +25,7 @@
 
 - 擬議變更先放進暫存的 `Before` 與 `After` 快照，核准前不動到工作區檔案。
 - 顯示差異前先用 `review_after.py record` 記錄 `After` 清單，套用前再執行 `check`；若你在檢視器中順手改了 `After`，Agent 會取得增量 patch 再決定如何整合。
-- 可產生單檔離線 HTML 報告（Pierre Diffs）供電腦與手機瀏覽器開啟，也能啟動 difit、Beyond Compare、VS Code，或在沒有檢視器時匯出標準 Git patch。
+- 可產生單檔離線 HTML 報告（Pierre Diffs）供電腦與手機瀏覽器開啟，也能啟動 difit、Beyond Compare、VS Code，或在沒有檢視器時匯出依檔案分節的 Markdown 差異文件或標準 Git patch。
 
 ## 快速開始
 
@@ -87,8 +87,9 @@ Python 腳本僅需 Python 3.8 或更新版本的標準函式庫，無需第三�
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | 已安裝 Beyond Compare 並具備桌面工作階段。 |
 | [VS Code](../references/vscode.md) | `vscode` | 已安裝 VS Code 1.96+ 並具備桌面工作階段（Linux 請使用非 Snap 版本）。 |
 | [匯出補丁](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git。 |
+| [匯出 Markdown 差異](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。支援 `--title` 設定標題，輸出依檔案分節的統一差異。 |
 
-若想預先安裝網頁檢視器的 npm 套件，可在技能目錄執行對應指南中的 `npm ci` 指令；若執行時缺少套件，Agent 也會依指南安裝後重試。桌面檢視器與執行環境均沿用系統現有安裝。
+若想預先安裝網頁檢視器的 npm 套件，可在技能目錄執行對應指南中的 `npm ci` 指令；若執行時缺少套件，Agent 也會依指南安裝後重試。桌面檢視器與執行環境均沿用系統現有安裝。在單次指令結束後會回收子程序樹的執行環境中，可對 Pierre Diffs 傳入 `--no-open`（可選 `--output`）僅產生離線 HTML，對 `difit`、Beyond Compare 或 VS Code 傳入 `--wait` 搭配宿主背景任務保活，或直接匯出 Markdown 差異與補丁。
 
 ## 支援語言
 
@@ -107,16 +108,18 @@ Python 腳本僅需 Python 3.8 或更新版本的標準函式庫，無需第三�
 分享 HTML 前，先確認報告包含的內容：
 
 - 預設從壓縮後體積最小的檔案開始內嵌全文（全文增量上限 1 MiB，報告總預算 4 MiB）。加上 `--diff-only` 可僅保留差異與一般上下文，加上 `--include-full-files` 則內嵌所有變更文字檔的全文。
+- 傳入 `--no-open` 可僅產生離線 HTML 而不開啟瀏覽器；傳入 `--output "review.html"` 可寫入兩份快照之外的新檔案。
 - 傳入 `--original-path` 會啟用複製原始絕對路徑的功能，同時將該本機路徑寫入 HTML。
 - 完整控制項與全文上限請參閱 [Pierre Diffs 指南](../references/pierre-diffs.md)。
 
-若需要標準 Git patch，可輸出至兩份快照之外的新檔案：
+若需要標準 Git patch 或依檔案分節的 Markdown 差異，可輸出至兩份快照之外的新檔案：
 
 ```sh
 python -B "<技能目錄>/scripts/open_review.py" "<Before 路徑>" "<After 路徑>" --patch-file "review.patch"
+python -B "<技能目錄>/scripts/open_review.py" "<Before 路徑>" "<After 路徑>" --markdown-file "review.md" --title "Review"
 ```
 
-腳本會以 JSON 回傳補丁路徑。完整 Agent 審閱流程見 [SKILL.md](../SKILL.md)。
+腳本會以 JSON 回傳輸出檔案路徑（匯出 Markdown 時一併回傳變更檔案數與增刪行統計）。完整 Agent 審閱流程見 [SKILL.md](../SKILL.md)。
 
 ## 倉庫目錄結構
 
@@ -126,7 +129,7 @@ diff-review/
 ├── README.md                   # 英文主文件
 ├── docs/                       # 多語言 README（9 種語言）
 ├── references/                 # 各檢視器指南（EN + zh-CN）
-├── scripts/                    # Python 3.8+ 啟動、快照檢查與補丁腳本
+├── scripts/                    # Python 3.8+ 啟動、快照檢查、補丁與 Markdown 匯出腳本
 ├── tests/                      # Python、文件連結與 Pierre Diffs 自動化測試
 └── assets/
     ├── logo.svg / logo.png     # 技能圖示資源

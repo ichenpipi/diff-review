@@ -254,6 +254,98 @@ class PierreDiffsAndExtensionTestCase(unittest.TestCase):
                 for report_path in generated_reports:
                     report_path.unlink(missing_ok=True)
 
+    def test_pierre_diffs_no_open_custom_output_and_no_changes(self) -> None:
+        """
+        验证 Pierre Diffs 的 --no-open、--output 独占落盘、不覆盖已有文件以及无差异行为。
+        """
+        node = self._require_pierre_node()
+        with tempfile.TemporaryDirectory(prefix="diff-review-pierre-output-") as tmp:
+            root = Path(tmp)
+            before = root / "before.txt"
+            after = root / "after.txt"
+            before.write_bytes(b"hello\n")
+            after.write_bytes(b"world\n")
+            diff_patch = review_patch.create_patch(before, after)
+
+            # 直接调用模块确认 open_browser=False 绝不触发 webbrowser.open。
+            custom_html = root / "custom-review.html"
+            with patch("webbrowser.open", side_effect=AssertionError("must not open browser")):
+                result = open_pierre_diffs.open_comparison(
+                    node,
+                    diff_patch,
+                    "zh-CN",
+                    "Offline Check",
+                    open_browser=False,
+                    output_path=custom_html,
+                )
+            self.assertEqual(result["status"], "generated")
+            self.assertEqual(Path(result["report"]).resolve(), custom_html.resolve())
+            html = custom_html.read_text(encoding="utf-8")
+            self.assertIn('<html lang="zh-CN">', html)
+            self.assertIn("Diff Review - Offline Check", html)
+
+            # 通过真实 CLI 验证 --no-open --output 落盘、拒绝覆盖与 no-changes 不建文件。
+            cli_html = root / "cli-review.html"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(before),
+                    str(after),
+                    "--viewer",
+                    "pierre-diffs",
+                    "--no-open",
+                    "--output",
+                    str(cli_html),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(cli_html.is_file())
+            self.assertIn('"status": "generated"', proc.stdout)
+
+            overwrite = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(before),
+                    str(after),
+                    "--no-open",
+                    "--output",
+                    str(cli_html),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(overwrite.returncode, 2)
+
+            same_file = root / "same.txt"
+            same_file.write_bytes(b"hello\n")
+            no_change_html = root / "none.html"
+            same_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(before),
+                    str(same_file),
+                    "--no-open",
+                    "--output",
+                    str(no_change_html),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(same_proc.returncode, 0, same_proc.stderr)
+            self.assertIn('"status": "no-changes"', same_proc.stdout)
+            self.assertFalse(no_change_html.exists())
+
     def test_pierre_diffs_falls_back_when_woff2_fonts_are_missing(self) -> None:
         """
         验证缺少随附 .woff2 字体文件时，render-pierre.mjs 能正常生成离线 HTML 并回退系统字体。

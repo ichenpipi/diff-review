@@ -19,9 +19,9 @@ For a file comparison, Beyond Compare opens the corresponding file comparison vi
 
 The script checks PATH and common Windows installation locations. Use `--executable "<executable path>"` for a custom installation. On macOS or Linux, make `bcompare` available on PATH.
 
-Use a separate window for each review task. On Windows, use `BCompare.exe /solo "<Before>" "<After>"` the first time you open a new task. For a directory comparison, you can add `/expandall`. If the comparison opens in another task's window, right-click its tab and choose **Move Tab to New Window**.
+Use a separate window for each review task. Pass `--wait` to add the standalone flag automatically (`/solo` on Windows, `-solo` on macOS and Linux), print and flush the launch JSON (including `"waiting": true`), and block in the foreground until that review window closes. When launching manually on Windows, you can also run `BCompare.exe /solo "<Before>" "<After>"` (adding `/expandall` for directories). If the comparison opens in another task's window, right-click its tab and choose **Move Tab to New Window**.
 
-Beyond Compare can hand the request to an existing instance. On Windows, use `Get-Process -Name BCompare` to find a window by title. Confirm the paths and changed files in that window before reporting that the review is open.
+Beyond Compare can hand the request to an existing instance. When `--wait` is omitted, the script does not pass `/solo` and briefly waits for single-instance handoff and startup checks. In execution environments that terminate child processes when a command exits, pair `--wait` with a host background or daemon command for cold starts; otherwise keep an external Beyond Compare window open beforehand and omit `--wait` (and `/solo`). On Windows, use `Get-Process -Name BCompare` to find a window by title. Confirm the paths and changed files in that window before reporting that the review is open.
 
 When the snapshots change, return to the original tab. Use **Refresh** for directories or **Reload Files** for files. Verify the updated differences. Reopen the same comparison if the view is closed or cannot load the update.
 
