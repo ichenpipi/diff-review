@@ -513,7 +513,8 @@ class DiffReviewScriptsTestCase(unittest.TestCase):
         crash_entry = self.workspace / "fake_difit_crash.py"
         crash_entry.write_text("import sys\nsys.stderr.write('bind failed\\n')\nsys.exit(3)\n", encoding="utf-8")
         with patch.object(open_difit, "ENTRY", crash_entry):
-            with patch.object(open_difit, "STARTUP_CHECK_SECONDS", 0.3):
+            # 退出后循环会立即跳出，放宽上限避免 Windows/CI 冷启动子进程偏慢导致抖动。
+            with patch.object(open_difit, "STARTUP_CHECK_SECONDS", 3.0):
                 with self.assertRaisesRegex(ValueError, "bind failed"):
                     open_difit.open_comparison(sys.executable, patch_bytes)
 
@@ -608,7 +609,7 @@ class DiffReviewScriptsTestCase(unittest.TestCase):
         bc_handoff.write_text("import sys, time\ntime.sleep(0.05)\nsys.exit(0)\n", encoding="utf-8")
         bc_fail = self.workspace / "fake_bc_fail.py"
         bc_fail.write_text("import sys\nsys.exit(9)\n", encoding="utf-8")
-        with patch.object(open_beyond_compare, "HANDOFF_CHECK_SECONDS", 0.5):
+        with patch.object(open_beyond_compare, "HANDOFF_CHECK_SECONDS", 3.0):
             with patch.object(
                 open_beyond_compare,
                 "open_comparison",
