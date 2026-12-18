@@ -74,11 +74,11 @@ Use the viewer the user specifies. For remote or mobile review, prefer Pierre Di
 
 Pierre Diffs and difit display the Git patch between the snapshots. They identify binary changes by status. Pierre Diffs, difit, and VS Code directory comparisons return `no-changes` when the snapshots match.
 
-After opening a viewer, use its guide to verify the paths and differences. Do not assume that a zero exit code or a `launched` status means an interactive window stayed open. In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), choose one of these reliable paths:
+After opening a viewer, use its guide to verify the paths and differences. Do not assume that a zero exit code or a `launched` status alone proves an interactive window stayed open. In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), keep the viewer order above instead of skipping web viewers for a desktop app:
 
-- Run `--viewer pierre-diffs --no-open` (optionally with `--output "<output path>/review.html"`) to write the offline HTML report without launching a browser, then share or link the returned `report` path.
-- Run `--viewer difit`, `--viewer beyond-compare`, or `--viewer vscode` with `--wait` inside a host background or daemon command so the host keeps the process alive until review ends; the script prints and flushes one JSON line as soon as the viewer starts, then blocks until it closes.
-- Export a Markdown diff (`--markdown-file`) or Git patch (`--patch-file`) when no interactive viewer can be verified or when the client renders Markdown natively.
+- For `pierre-diffs`, run it normally when a desktop browser is available so it writes the offline HTML report and asks the default browser to open it, and always include the returned `report` path in your reply in case a cold-started browser was terminated or handoff did not complete. Pass `--no-open` (optionally with `--output "<output path>/review.html"`) only when no browser is available, launching a browser is unwanted, or you only need a file to share.
+- For `difit`, `beyond-compare`, or `vscode`, pass `--wait` inside a host background or daemon command so the host keeps the process alive until review ends; the script prints and flushes one JSON line as soon as the viewer starts, then blocks until it closes.
+- Export a Markdown diff (`--markdown-file`) or Git patch (`--patch-file`) when no usable viewer is available or when the client renders Markdown natively.
 
 For remote review, attach the Pierre Diffs HTML report if the host supports attachments. Otherwise provide an accessible report path. A `generated` status means the HTML is ready to share. If you cannot provide a report or verify an interactive comparison, explain the limitation and follow the export steps below.
 

@@ -41,7 +41,7 @@ On a phone, the report opens in unified view. Use the top control to switch layo
 
 Verify the changes, including whitespace and both spellings of renamed files. The script returns the report path. If it returns `generated`, the HTML is ready to share or open manually. Verify the report in a browser before reporting that it is open.
 
-In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), a `launched` status does not guarantee that the browser survived or finished handing off the URL. Prefer `--no-open` in those environments and share the returned `report` path directly instead of assuming a zero exit code opened the browser.
+In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), still run `pierre-diffs` normally when a desktop browser is available, and always include the returned `report` path in your reply. Because a cold-started browser or a slow URL handoff may not survive command exit, a `launched` status or a zero exit code alone does not guarantee that the browser tab stayed open. Do not claim the tab is verified open from exit code `0` alone, and do not skip web viewers for a desktop viewer just because `pierre-diffs` does not support `--wait`. Pass `--no-open` only when no browser is available, launching a browser is unwanted, or you only need a file to share.
 
 When the proposal changes, generate a new report from the same two snapshot paths and open the new HTML file. The old report still shows the patch it was generated with.
 

@@ -9,11 +9,11 @@ All notable changes to `diff-review` are documented in this file.
 - Added `--no-open` and `--output <PATH>` to `open_review.py` and `open_pierre_diffs.py` so Pierre Diffs can generate an offline HTML report to a chosen path without launching a browser (`status: "generated"`).
 - Added `--wait` foreground blocking mode for `difit`, `beyond-compare` (automatically enabling `/solo` on Windows and `-solo` on macOS/Linux), and `vscode` (running directly in the foreground without a detached helper so temporary launch directories always clean up) to pair cleanly with host background or daemon tasks in execution environments that reap child processes on command exit.
 - Added `--markdown-file <PATH>` export mode (`scripts/review_markdown.py`) with optional `--title` to render GFM-compliant, per-file clean unified Markdown diffs with dynamic backtick fences, binary/empty/rename/mode summaries, and file/line counts in JSON output.
-- Added automated unit tests covering the new CLI validation matrix, output path guards, Pierre Diffs `--no-open`/`--output`, `--wait` startup/cleanup flows, and Markdown diff export edge cases.
+- Added automated unit tests covering the new CLI validation matrix, output path guards, Pierre Diffs `--no-open`/`--output` and Windows browser handoff wait, `--wait` startup/cleanup flows, and Markdown diff export edge cases.
 
 ### Changed
 
-- Updated `open_difit.py`, `open_beyond_compare.py`, and `open_vscode.py` to perform brief startup and handoff checks instead of blindly returning `launched` when a viewer crashes immediately, standardized `"status": "launched"` across viewers, and prevented `--output`, `--patch-file`, and `--markdown-file` from writing inside either snapshot directory.
+- Updated `open_pierre_diffs.py` to pause briefly on Windows after `webbrowser.open()` so single-instance browser URL handoff can finish before command exit; updated `open_difit.py`, `open_beyond_compare.py`, and `open_vscode.py` to perform brief startup and handoff checks instead of blindly returning `launched` when a viewer crashes immediately, standardized `"status": "launched"` across viewers, and prevented `--output`, `--patch-file`, and `--markdown-file` from writing inside either snapshot directory.
 - Updated `SKILL.md`, all bilingual viewer guides (`references/*.md`), `README.md`, and localized `docs/README.*.md` files with guidance for child-reaping execution environments, `--wait`, `--no-open`/`--output`, and `--markdown-file`, and bumped `SKILL.md` metadata version to `1.2.0`.
 
 ## [1.1.1] - 2026-12-13

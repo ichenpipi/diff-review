@@ -346,6 +346,58 @@ class PierreDiffsAndExtensionTestCase(unittest.TestCase):
             self.assertIn('"status": "no-changes"', same_proc.stdout)
             self.assertFalse(no_change_html.exists())
 
+    def test_pierre_diffs_windows_browser_handoff_wait(self) -> None:
+        """
+        验证 Pierre Diffs 仅在 Windows 且浏览器成功触发时执行短暂交接等待，跳过打开或打开失败时不等待。
+        """
+        node = self._require_pierre_node()
+        with tempfile.TemporaryDirectory(prefix="diff-review-pierre-handoff-") as tmp:
+            root = Path(tmp)
+            before = root / "before.txt"
+            after = root / "after.txt"
+            before.write_bytes(b"before\n")
+            after.write_bytes(b"after\n")
+            diff_patch = review_patch.create_patch(before, after)
+
+            # 浏览器触发成功时：Windows 执行一次交接等待，非 Windows 不等待。
+            launched_html = root / "launched.html"
+            with patch("webbrowser.open", return_value=True), patch("open_pierre_diffs.time.sleep") as sleep_mock:
+                launched = open_pierre_diffs.open_comparison(
+                    node,
+                    diff_patch,
+                    "en",
+                    output_path=launched_html,
+                )
+            self.assertEqual(launched["status"], "launched")
+            if os.name == "nt":
+                sleep_mock.assert_called_once_with(open_pierre_diffs.BROWSER_HANDOFF_SECONDS)
+            else:
+                sleep_mock.assert_not_called()
+
+            # 浏览器未能启动或显式跳过打开时，均不执行交接等待。
+            fallback_html = root / "fallback.html"
+            with patch("webbrowser.open", return_value=False), patch("open_pierre_diffs.time.sleep") as sleep_mock:
+                fallback = open_pierre_diffs.open_comparison(
+                    node,
+                    diff_patch,
+                    "en",
+                    output_path=fallback_html,
+                )
+            self.assertEqual(fallback["status"], "generated")
+            sleep_mock.assert_not_called()
+
+            no_open_html = root / "no-open.html"
+            with patch("open_pierre_diffs.time.sleep") as sleep_mock:
+                generated = open_pierre_diffs.open_comparison(
+                    node,
+                    diff_patch,
+                    "en",
+                    open_browser=False,
+                    output_path=no_open_html,
+                )
+            self.assertEqual(generated["status"], "generated")
+            sleep_mock.assert_not_called()
+
     def test_pierre_diffs_falls_back_when_woff2_fonts_are_missing(self) -> None:
         """
         验证缺少随附 .woff2 字体文件时，render-pierre.mjs 能正常生成离线 HTML 并回退系统字体。

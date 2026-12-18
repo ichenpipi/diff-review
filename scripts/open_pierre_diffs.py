@@ -7,12 +7,16 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import webbrowser
 
 from review_node import resolve_node
 
 
 PACKAGE = Path(__file__).resolve().parents[1] / "assets" / "pierre-diffs"
+
+# Windows 下触发默认浏览器后等待短暂交接窗口，降低命令退出回收子进程时中断 URL 转交的概率（秒）。
+BROWSER_HANDOFF_SECONDS = 0.8
 
 
 def resolve_executable() -> str:
@@ -95,8 +99,11 @@ def open_comparison(
     if not open_browser:
         return {"status": "generated", "report": str(path)}
 
+    # 请求默认浏览器打开报告，在 Windows 下短暂等待以完成向常驻浏览器的 URL 交接。
     try:
         opened = webbrowser.open(path.as_uri())
     except (webbrowser.Error, OSError, ValueError):
         opened = False
+    if opened and os.name == "nt":
+        time.sleep(BROWSER_HANDOFF_SECONDS)
     return {"status": "launched" if opened else "generated", "report": str(path)}
