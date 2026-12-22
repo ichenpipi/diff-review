@@ -4,11 +4,11 @@
 
 首次使用时，在技能目录安装 difit。需要 Git、npm 和 Node.js 22.12 或更新版本。
 
-```powershell
+```sh
 npm ci --ignore-scripts --prefix assets/difit
 ```
 
-```powershell
+```sh
 python -B scripts/open_review.py "<Before 路径>" "<After 路径>" --viewer difit
 ```
 

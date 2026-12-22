@@ -4,11 +4,11 @@
 
 在技能目录安装网页查看器依赖。更新后也执行该命令。需要 Git、npm 和 Node.js 22 或更新版本。
 
-```powershell
+```sh
 npm ci --ignore-scripts --prefix assets/pierre-diffs
 ```
 
-```powershell
+```sh
 python -B scripts/open_review.py "<Before 路径>" "<After 路径>" --viewer pierre-diffs --language zh-CN
 ```
 

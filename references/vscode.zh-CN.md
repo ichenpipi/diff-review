@@ -2,7 +2,7 @@
 
 [English](vscode.md)
 
-```powershell
+```sh
 python -B "<技能目录>/scripts/open_review.py" "<Before 路径>" "<After 路径>" --viewer vscode
 ```
 
