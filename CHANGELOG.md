@@ -2,19 +2,21 @@
 
 All notable changes to `diff-review` are documented in this file.
 
-## [1.2.0] - 2026-12-17
+## [1.2.0] - 2026-12-23
 
 ### Added
 
 - Added `--no-open` and `--output <PATH>` to `open_review.py` and `open_pierre_diffs.py` so Pierre Diffs can generate an offline HTML report to a chosen path without launching a browser (`status: "generated"`).
 - Added `--wait` foreground blocking mode for `difit`, `beyond-compare` (automatically enabling `/solo` on Windows and `-solo` on macOS/Linux), and `vscode` (running directly in the foreground without a detached helper so temporary launch directories always clean up) to pair cleanly with host background or daemon tasks in execution environments that reap child processes on command exit.
-- Added `--markdown-file <PATH>` export mode (`scripts/review_markdown.py`) with optional `--title` to render GFM-compliant, per-file clean unified Markdown diffs with dynamic backtick fences, binary/empty/rename/mode summaries, and file/line counts in JSON output.
-- Added automated unit tests covering the new CLI validation matrix, output path guards, Pierre Diffs `--no-open`/`--output` and Windows browser handoff wait, `--wait` startup/cleanup flows, and Markdown diff export edge cases.
+- Added `--markdown-file <PATH>` export mode (`scripts/review_markdown.py`) with optional `--title` to render GFM-compliant, per-file clean unified Markdown diffs with dynamic backtick fences, binary/empty/rename/mode/line-ending summaries, and file/line counts in JSON output.
+- Added cross-platform line-ending (CRLF/LF/Mixed) detection and lossless normalization in `scripts/review_patch.py`, plus `--exact-eol` in `scripts/open_review.py`: `pierre-diffs`, `difit`, and `--markdown-file` collapse CRLF/LF noise by default while preserving trailing-newline differences and keeping pure line-ending-only files visible; `--patch-file` always writes a byte-exact Git patch; all patch-based modes return `files`, `additions`, `deletions`, and conditional `eol_changes` in JSON output.
+- Added line-ending transition badges (such as `LF → CRLF`), a conditional sidebar **Line endings** file count, and a conditional **Ignore line endings** toggle in Pierre Diffs Display Settings (backed by a lazily decompressed gzipped alternate patch and localized across all 10 languages), with zero extra payload or controls when no line-ending changes exist.
+- Added automated unit tests covering the new CLI validation matrix, output path guards, Pierre Diffs `--no-open`/`--output`, Windows browser handoff wait, `--wait` startup/cleanup flows, Markdown diff export edge cases, and line-ending detection/normalization/UI toggle data.
 
 ### Changed
 
 - Updated `open_pierre_diffs.py` to pause briefly on Windows after `webbrowser.open()` so single-instance browser URL handoff can finish before command exit; updated `open_difit.py`, `open_beyond_compare.py`, and `open_vscode.py` to perform brief startup and handoff checks instead of blindly returning `launched` when a viewer crashes immediately, standardized `"status": "launched"` across viewers, and prevented `--output`, `--patch-file`, and `--markdown-file` from writing inside either snapshot directory.
-- Updated `SKILL.md`, all bilingual viewer guides (`references/*.md`), `README.md`, and localized `docs/README.*.md` files with guidance for child-reaping execution environments, `--wait`, `--no-open`/`--output`, and `--markdown-file`, and bumped `SKILL.md` metadata version to `1.2.0`.
+- Updated `SKILL.md`, all bilingual viewer guides (`references/*.md`), `README.md`, and localized `docs/README.*.md` files with guidance for child-reaping execution environments, Windows snapshot line-ending preservation, `--wait`, `--no-open`/`--output`, `--markdown-file`, and `--exact-eol`, and bumped `SKILL.md` metadata version to `1.2.0`.
 
 ## [1.1.1] - 2026-12-13
 

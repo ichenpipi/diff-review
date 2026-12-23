@@ -87,7 +87,7 @@ npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Установленный Beyond Compare и графическая сессия. |
 | [VS Code](../references/vscode.md) | `vscode` | Установленный VS Code 1.96+ и графическая сессия (в Linux используйте сборку не из Snap). |
 | [Экспорт патча](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
-| [Экспорт Markdown-diff](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. Поддерживает `--title` и формирует пофайловый unified diff. |
+| [Экспорт Markdown-diff](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. Поддерживает `--title` и `--exact-eol` и формирует пофайловый unified diff. |
 
 Чтобы заранее установить npm-пакеты веб-просмотрщика, выполните команду `npm ci` из соответствующего руководства в каталоге навыка. Если пакеты отсутствуют при запуске, агент установит их по руководству и повторит попытку. Настольные приложения и среды выполнения используются из уже установленных в системе. В средах, завершающих дочерние процессы сразу после выхода команды, передайте `--no-open` (и при необходимости `--output`) в Pierre Diffs для генерации только офлайн HTML, используйте `--wait` с `difit`, Beyond Compare или VS Code в фоновой задаче хоста либо экспортируйте Markdown-diff или Git-патч напрямую.
 
@@ -110,6 +110,7 @@ npx skills add https://github.com/ichenpipi/diff-review --skill diff-review -g
 - По умолчанию отчёт встраивает полные копии наименьших изменённых файлов (до 1 МиБ полного контекста в пределах общего бюджета 4 МиБ). Передайте `--diff-only`, чтобы оставить только diff и обычный контекст, или `--include-full-files`, чтобы встроить все изменённые текстовые файлы.
 - Передайте `--no-open`, чтобы создать офлайн HTML без запуска браузера, и `--output "review.html"`, чтобы записать его в новый файл вне обоих снимков.
 - Параметр `--original-path` включает копирование исходных абсолютных путей и записывает этот локальный путь в HTML.
+- При изменении окончаний строк между CRLF и LF режимы Pierre Diffs, difit и экспорт в Markdown по умолчанию скрывают шум, связанный только с переводами строк, и отмечают каждый переход в бейджах заголовков файлов, статистике боковой панели и JSON-выводе (`eol_changes`). Переключатель **Игнорировать окончания строк** в настройках Pierre Diffs или флаг `--exact-eol` в CLI позволяют переключиться на побайтовое отображение; `--patch-file` всегда записывает побайтово точный Git-патч.
 - Все элементы управления и ограничения описаны в [руководстве по Pierre Diffs](../references/pierre-diffs.md).
 
 Чтобы экспортировать стандартный Git-патч или пофайловый Markdown-diff, запишите его в новый файл вне обоих снимков:
@@ -119,7 +120,7 @@ python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After pat
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-Скрипт возвращает путь к файлу в формате JSON (для Markdown-экспорта также возвращаются число изменённых файлов, добавленных и удалённых строк). Полный сценарий работы агента описан в [SKILL.md](../SKILL.md).
+Скрипт возвращает в JSON путь к файлу, число изменённых файлов, добавленных и удалённых строк (а при изменении окончаний строк — также `eol_changes`). Полный сценарий работы агента описан в [SKILL.md](../SKILL.md).
 
 ## Структура репозитория
 

@@ -786,6 +786,202 @@ class DiffReviewScriptsTestCase(unittest.TestCase):
         self.assertIn('--- "a/ctrl\\a/\\001f.txt"\n+++ "b/ctrl\\a/\\001f.txt"\n', rendered)
         self.assertIn("| `ctrl\\a/\\001f.txt` | Modified | `+1` / `-1` |", rendered)
 
+    def test_eol_detection_and_lossless_patch_normalization(self) -> None:
+        """
+        验证行尾分类、跨场景行尾变更检测以及无损行尾规范化补丁（含末尾换行符、改名与全文上下文）。
+        """
+        # 1) 验证 detect_eol 的 5 种基础分类。
+        self.assertEqual(review_patch.detect_eol(b""), "none")
+        self.assertEqual(review_patch.detect_eol(b"single line"), "none")
+        self.assertEqual(review_patch.detect_eol(b"a\nb\n"), "LF")
+        self.assertEqual(review_patch.detect_eol(b"a\r\nb\r\n"), "CRLF")
+        self.assertEqual(review_patch.detect_eol(b"a\rb\r"), "CR")
+        self.assertEqual(review_patch.detect_eol(b"a\r\nb\n"), "Mixed")
+
+        # 2) 构造覆盖仅行尾变更、正文+行尾、末尾换行符删除、改名、二进制与同 CRLF 修改的目录快照。
+        before = self.workspace / "eol_before"
+        after = self.workspace / "eol_after"
+        before.mkdir()
+        after.mkdir()
+        (before / "content_and_eol.py").write_bytes(b"a = 1\nb = 2\nc = 3\n")
+        (after / "content_and_eol.py").write_bytes(b"a = 1\r\nb = 20\r\nc = 3\r\n")
+        (before / "pure_eol.txt").write_bytes(b"line1\nline2\n")
+        (after / "pure_eol.txt").write_bytes(b"line1\r\nline2\r\n")
+        (before / "eof_lf_only.txt").write_bytes(b"x\ny\n")
+        (after / "eof_lf_only.txt").write_bytes(b"x\ny")
+        (before / "eof_and_eol.txt").write_bytes(b"p\nq\n")
+        (after / "eof_and_eol.txt").write_bytes(b"p\r\nq")
+        (before / "mixed_to_lf.txt").write_bytes(b"m1\r\nm2\nm3\n")
+        (after / "mixed_to_lf.txt").write_bytes(b"m1\nm2\nm3\n")
+        (before / "same_crlf.txt").write_bytes(b"k1\r\nk2\r\n")
+        (after / "same_crlf.txt").write_bytes(b"k1\r\nk2-edit\r\n")
+        rename_body = "".join(f"row_{i}\n" for i in range(15))
+        (before / "old_name.txt").write_bytes(rename_body.encode("utf-8"))
+        (after / "new_name.txt").write_bytes(rename_body.replace("\n", "\r\n").encode("utf-8"))
+        (before / "bin.dat").write_bytes(b"\x00\x01\r\n\x02")
+        (after / "bin.dat").write_bytes(b"\x00\x01\n\x02")
+
+        raw_patch = review_patch.create_patch(before, after)
+        analysis = review_patch.analyze_patch(before, after, raw_patch)
+        by_path = {change.path: change for change in analysis.eol_changes}
+
+        # 仅真正发生行尾变化的文件被检出；纯 LF 末尾换行符修改、同 CRLF 修改与二进制文件不被误报。
+        self.assertEqual(
+            set(by_path.keys()),
+            {"content_and_eol.py", "pure_eol.txt", "eof_and_eol.txt", "mixed_to_lf.txt", "new_name.txt"},
+        )
+        self.assertEqual((by_path["content_and_eol.py"].before, by_path["content_and_eol.py"].after, by_path["content_and_eol.py"].eol_only), ("LF", "CRLF", False))
+        self.assertEqual((by_path["pure_eol.txt"].before, by_path["pure_eol.txt"].after, by_path["pure_eol.txt"].eol_only), ("LF", "CRLF", True))
+        self.assertEqual((by_path["eof_and_eol.txt"].before, by_path["eof_and_eol.txt"].after, by_path["eof_and_eol.txt"].eol_only), ("LF", "CRLF", False))
+        self.assertEqual((by_path["mixed_to_lf.txt"].before, by_path["mixed_to_lf.txt"].after, by_path["mixed_to_lf.txt"].eol_only), ("Mixed", "LF", True))
+        self.assertEqual(by_path["new_name.txt"].prev_path, "old_name.txt")
+        self.assertTrue(by_path["new_name.txt"].eol_only)
+
+        # 规范化补丁应保留全部 8 个文件、消除行尾噪音并保留末尾换行符差异。
+        norm_patch = review_patch.normalize_patch_eol(before, after, raw_patch, analysis.eol_changes)
+        norm_summary = review_patch.summarize_patch(norm_patch)
+        self.assertEqual(norm_summary["files"], 8)
+        # 实际内容改动：content_and_eol (+1/-1)、eof_lf_only (+1/-1)、eof_and_eol (+1/-1)、same_crlf (+1/-1)。
+        self.assertEqual(norm_summary["additions"], 4)
+        self.assertEqual(norm_summary["deletions"], 4)
+        self.assertIn(b"\\ No newline at end of file", norm_patch)
+        self.assertIn(b'diff --git "a/pure_eol.txt" "b/pure_eol.txt"', norm_patch)
+        self.assertIn(b"rename from old_name.txt", norm_patch)
+        self.assertIn(b"rename to new_name.txt", norm_patch)
+
+        # 全文上下文规范化与紧凑规范化的文件头应逐块严格对齐。
+        raw_full = review_patch.create_patch(before, after, full_context=True)
+        norm_full = review_patch.normalize_patch_eol(before, after, raw_full, analysis.eol_changes, full_context=True)
+        compact_blocks = review_patch.split_patch_blocks(norm_patch)
+        full_blocks = review_patch.split_patch_blocks(norm_full)
+        self.assertEqual(len(compact_blocks), len(full_blocks))
+        for compact_block, full_block in zip(compact_blocks, full_blocks):
+            self.assertEqual(compact_block.split(b"\n@@ ", 1)[0], full_block.split(b"\n@@ ", 1)[0])
+
+        # 3) 验证不同文件名的单文件对比也能准确检测并规范化行尾变化。
+        single_before = self.workspace / "old_single.txt"
+        single_after = self.workspace / "new_single.txt"
+        single_before.write_bytes(b"s1\ns2\ns3\n")
+        single_after.write_bytes(b"s1\r\ns2-changed\r\ns3\r\n")
+        single_raw = review_patch.create_patch(single_before, single_after)
+        single_analysis = review_patch.analyze_patch(single_before, single_after, single_raw)
+        self.assertEqual(len(single_analysis.eol_changes), 1)
+        self.assertEqual(single_analysis.eol_changes[0].prev_path, "old_single.txt")
+        self.assertEqual(single_analysis.eol_changes[0].path, "new_single.txt")
+        single_norm = review_patch.normalize_patch_eol(single_before, single_after, single_raw, single_analysis.eol_changes)
+        self.assertEqual(review_patch.summarize_patch(single_norm), {"files": 1, "additions": 1, "deletions": 1})
+
+    def test_exact_eol_cli_validation_auto_selection_and_patch_json_stats(self) -> None:
+        """
+        验证 --exact-eol 的参数互斥校验、自动查看器筛选以及 --patch-file 的逐字节保留与 JSON 告警输出。
+        """
+        before = self.workspace / "cli_eol_before"
+        after = self.workspace / "cli_eol_after"
+        before.mkdir()
+        after.mkdir()
+        (before / "note.txt").write_bytes(b"alpha\nbeta\ngamma\n")
+        (after / "note.txt").write_bytes(b"alpha\r\nbeta-new\r\ngamma\r\n")
+
+        # 不支持 --exact-eol 的模式和查看器必须以退出码 2 拒绝。
+        invalid_invocations = (
+            [str(before), str(after), "--patch-file", str(self.workspace / "bad.patch"), "--exact-eol"],
+            [str(before), str(after), "--viewer", "beyond-compare", "--exact-eol"],
+            [str(before), str(after), "--viewer", "vscode", "--exact-eol"],
+            [str(before), str(after), "--wait", "--title", "Conflict", "--exact-eol"],
+        )
+        for cli_args in invalid_invocations:
+            with self.subTest(cli_args=cli_args):
+                proc = self.run_script("open_review.py", *cli_args)
+                self.assertEqual(proc.returncode, 2)
+
+        # 省略 --viewer 并传 --exact-eol 时，自动筛选应仅保留网页查看器。
+        observed: list[tuple[str, ...]] = []
+
+        def fake_select(candidates: tuple[str, ...]) -> tuple[str, str]:
+            """记录本次候选集并提前结束。"""
+            observed.append(candidates)
+            raise ValueError("stop")
+
+        with patch("open_review.select_viewer", side_effect=fake_select):
+            for kwargs in (
+                {"exact_eol": True},
+                {"exact_eol": True, "wait": True},
+                {"exact_eol": True, "title": "Exact"},
+            ):
+                with self.assertRaises(ValueError):
+                    open_review.open_comparison(None, None, before, after, **kwargs)
+        self.assertEqual(observed, [("pierre-diffs", "difit"), ("difit",), ("pierre-diffs",)])
+
+        # --patch-file 仍输出逐字节精确补丁，同时在 JSON 中报告行数统计与 eol_changes 告警。
+        patch_out = self.workspace / "exact.patch"
+        proc = self.run_script("open_review.py", str(before), str(after), "--patch-file", str(patch_out))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(payload["files"], 1)
+        self.assertEqual(payload["additions"], 3)
+        self.assertEqual(payload["deletions"], 3)
+        self.assertEqual(
+            payload["eol_changes"],
+            [{"path": "note.txt", "before": "LF", "after": "CRLF", "eol_only": False}],
+        )
+        self.assertIn(b"+alpha\r\n", patch_out.read_bytes())
+
+    def test_markdown_file_eol_normalization_and_exact_eol_mode(self) -> None:
+        """
+        验证 --markdown-file 默认折叠行尾噪音并标注行尾变更，以及 --exact-eol 保留原始行尾统计。
+        """
+        before = self.workspace / "md_eol_before"
+        after = self.workspace / "md_eol_after"
+        before.mkdir()
+        after.mkdir()
+        (before / "edited.py").write_bytes(b"x = 1\ny = 2\nz = 3\n")
+        (after / "edited.py").write_bytes(b"x = 1\r\ny = 20\r\nz = 3\r\n")
+        (before / "pure.md").write_bytes(b"hello\nworld\n")
+        (after / "pure.md").write_bytes(b"hello\r\nworld\r\n")
+
+        # 默认模式：折叠行尾噪音，仅展示 y = 2 -> y = 20，仅行尾变更的文件输出明确文字说明。
+        clean_md = self.workspace / "clean.md"
+        clean_proc = self.run_script(
+            "open_review.py",
+            str(before),
+            str(after),
+            "--markdown-file",
+            str(clean_md),
+            "--title",
+            "EOL Check",
+        )
+        self.assertEqual(clean_proc.returncode, 0, clean_proc.stderr)
+        clean_payload = json.loads(clean_proc.stdout)
+        self.assertEqual(clean_payload["files"], 2)
+        self.assertEqual(clean_payload["additions"], 1)
+        self.assertEqual(clean_payload["deletions"], 1)
+        self.assertEqual(len(clean_payload["eol_changes"]), 2)
+
+        clean_text = clean_md.read_text(encoding="utf-8")
+        self.assertIn("- **Changed files**: 2 (`+1` / `-1`; line endings changed in 2 files)", clean_text)
+        self.assertIn("| `edited.py` | Modified | `+1` / `-1`, `LF` -> `CRLF` |", clean_text)
+        self.assertIn("| `pure.md` | Modified | `LF` -> `CRLF` |", clean_text)
+        self.assertIn("Line endings changed: `LF` -> `CRLF` (no text content changes).", clean_text)
+        self.assertNotIn("-x = 1\n", clean_text)
+        self.assertIn("-y = 2\n+y = 20\n", clean_text)
+
+        # --exact-eol 模式：保留逐字节原始行尾统计，同时仍输出行尾变更说明与 JSON 告警。
+        exact_md = self.workspace / "exact.md"
+        exact_proc = self.run_script(
+            "open_review.py",
+            str(before),
+            str(after),
+            "--markdown-file",
+            str(exact_md),
+            "--exact-eol",
+        )
+        self.assertEqual(exact_proc.returncode, 0, exact_proc.stderr)
+        exact_payload = json.loads(exact_proc.stdout)
+        self.assertEqual(exact_payload["additions"], 5)
+        self.assertEqual(exact_payload["deletions"], 5)
+        self.assertEqual(len(exact_payload["eol_changes"]), 2)
+        self.assertIn("Line endings changed: `LF` -> `CRLF`.", exact_md.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

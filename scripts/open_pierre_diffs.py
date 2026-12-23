@@ -8,9 +8,11 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+from typing import Sequence
 import webbrowser
 
 from review_node import resolve_node
+from review_patch import EolChange
 
 
 PACKAGE = Path(__file__).resolve().parents[1] / "assets" / "pierre-diffs"
@@ -41,13 +43,17 @@ def open_comparison(
     limit_full_files: bool = False,
     open_browser: bool = True,
     output_path: Path | None = None,
+    eol_changes: Sequence[EolChange] = (),
+    alternate_patch: bytes | None = None,
+    initial_ignore_eol: bool = True,
 ) -> dict:
     """
     生成离线报告并按需在默认浏览器中打开，返回状态与报告路径。
 
     original_path 是原项目位置；full_patch 提供可选的完整上下文；
     limit_full_files 为真时按报告字节数选择要嵌入的文件；
-    open_browser 为假时仅生成报告不启动浏览器；output_path 指定独占写入目标。
+    open_browser 为假时仅生成报告不启动浏览器；output_path 指定独占写入目标；
+    eol_changes 与 alternate_patch 提供行尾徽标及前端行尾差异切换数据。
     """
 
     # 新增、删除或改名的目标在项目中可能暂时不存在。绝对化时保留项目里的符号链接路径。
@@ -63,12 +69,29 @@ def open_comparison(
 
     command = [node, str(PACKAGE / "render-pierre.mjs"), language, title, json.dumps(source_location)]
     render_input = patch
-    if full_patch is not None:
-        command.append("--auto-full-files" if limit_full_files else "--full-files")
-        render_input = json.dumps(
-            {"patch": patch.decode("utf-8", errors="replace"), "fullPatch": full_patch.decode("utf-8", errors="replace")},
-            ensure_ascii=False,
-        ).encode("utf-8")
+    needs_json_input = full_patch is not None or bool(eol_changes) or alternate_patch is not None
+    if needs_json_input:
+        payload: dict = {"patch": patch.decode("utf-8", errors="replace")}
+        if full_patch is not None:
+            command.append("--auto-full-files" if limit_full_files else "--full-files")
+            payload["fullPatch"] = full_patch.decode("utf-8", errors="replace")
+        else:
+            command.append("--json-input")
+        if eol_changes:
+            payload["eolChanges"] = [
+                {
+                    "path": change.path,
+                    "prevPath": change.prev_path,
+                    "before": change.before,
+                    "after": change.after,
+                    "eolOnly": change.eol_only,
+                }
+                for change in eol_changes
+            ]
+            payload["initialIgnoreEol"] = initial_ignore_eol
+        if alternate_patch is not None:
+            payload["altPatch"] = alternate_patch.decode("utf-8", errors="replace")
+        render_input = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
     # 在写文件前确认渲染成功，避免留下不完整报告。
     result = subprocess.run(

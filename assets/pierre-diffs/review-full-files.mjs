@@ -23,13 +23,22 @@ export function fullFileKey(file) {
 }
 
 /**
+ * 解压以 Base64 保存的 gzip UTF-8 文本。
+ * @param {string} encoded 以 Base64 保存的 gzip 数据
+ * @returns {Promise<string>} 解压后的文本内容
+ */
+export async function decompressGzipText(encoded) {
+    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(stream).text();
+}
+
+/**
  * 解开已选文件的完整上下文，不读取同报告中的其他文件。
  * @param {string} encoded 以 Base64 保存的 gzip 补丁
  * @returns {Promise<import('@pierre/diffs').FileDiffMetadata>} 含完整上下文的文件差异
  */
 export async function loadFullFile(encoded) {
-    const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const patch = await new Response(stream).text();
+    const patch = await decompressGzipText(encoded);
     return parseFilePatch(patch);
 }

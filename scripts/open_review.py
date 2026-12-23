@@ -143,6 +143,7 @@ def open_comparison(
     open_browser: bool = True,
     output_path: Path | None = None,
     wait: bool = False,
+    exact_eol: bool = False,
     on_launched: Optional[Callable[[dict], None]] = None,
 ) -> dict:
     """
@@ -150,7 +151,8 @@ def open_comparison(
 
     include_full_files 控制 Pierre Diffs 的离线全文（None 按体积自动选择、True 包含全部、False 仅差异）；
     open_browser 为假时仅生成 Pierre Diffs 离线 HTML 不拉起浏览器；
-    output_path 指定 Pierre Diffs 报告目标路径；wait 为真时在前台等待查看器退出。
+    output_path 指定 Pierre Diffs 报告目标路径；wait 为真时在前台等待查看器退出；
+    exact_eol 为真时在网页查看器中默认保留逐字节行尾差异。
     """
     # 规范化语言参数并压平标题，确保非法语言代码尽早暴露且自动选择只考虑支持所需特性的查看器。
     language = normalize_language(language)
@@ -164,22 +166,28 @@ def open_comparison(
         output_path is not None
     )
 
-    # 校验等待模式与 Pierre Diffs 及其专属参数的互斥约束。
+    # 校验等待模式和逐字节行尾选项与查看器能力的互斥约束。
     if wait and (requested == "pierre-diffs" or (requested is None and needs_pierre)):
         raise ValueError(
             "--wait is not supported with --viewer pierre-diffs. "
             "Use --no-open to generate the offline HTML report without opening a browser."
         )
+    if exact_eol and requested in DESKTOP_VIEWERS:
+        raise ValueError("--exact-eol is only supported with --viewer pierre-diffs, --viewer difit, or --markdown-file.")
 
     if requested is None:
         if needs_pierre:
             candidates: tuple[str, ...] = ("pierre-diffs",)
         else:
             candidate_list = list(VIEWER_ORDER)
+            if exact_eol:
+                candidate_list = [name for name in candidate_list if name in WEB_VIEWERS]
             if wait:
                 candidate_list = [name for name in candidate_list if name != "pierre-diffs"]
             if title:
                 candidate_list = [name for name in candidate_list if name != "difit"]
+            if not candidate_list:
+                raise ValueError("No review viewer supports the requested combination of options.")
             candidates = tuple(candidate_list)
         viewer, executable = select_viewer(candidates)
     else:
@@ -191,30 +199,72 @@ def open_comparison(
         validated_output = validate_output_path(output_path, before, after)
 
     # 显式指定网页查看器时，快照一致可直接返回，无需启动查看器或写入报告文件。
-    patch = None
+    display_patch = None
+    alt_patch = None
+    eol_changes: tuple[review_patch.EolChange, ...] = ()
+    patch_meta: dict = {}
     if viewer in WEB_VIEWERS:
-        patch = review_patch.create_patch(before, after)
-        if not patch:
+        raw_patch = review_patch.create_patch(before, after)
+        if not raw_patch:
             return {"viewer": viewer, "status": "no-changes"}
+
+        analysis = review_patch.analyze_patch(before, after, raw_patch)
+        eol_changes = analysis.eol_changes
+        if eol_changes:
+            normalized_patch = review_patch.normalize_patch_eol(before, after, raw_patch, eol_changes)
+            if exact_eol:
+                display_patch = raw_patch
+                alt_patch = normalized_patch
+                patch_stats = {
+                    "files": analysis.files,
+                    "additions": analysis.additions,
+                    "deletions": analysis.deletions,
+                }
+            else:
+                display_patch = normalized_patch
+                alt_patch = raw_patch
+                patch_stats = review_patch.summarize_patch(normalized_patch)
+            patch_meta = {
+                **patch_stats,
+                "eol_changes": [change.to_dict() for change in eol_changes],
+            }
+        else:
+            display_patch = raw_patch
+            patch_meta = {
+                "files": analysis.files,
+                "additions": analysis.additions,
+                "deletions": analysis.deletions,
+            }
 
     if executable is None:
         executable = resolve_viewer(viewer, explicit_path)
 
-    # 为等待模式透传包含 viewer 字段的就绪通知回调。
+    # 为等待模式透传包含 viewer 字段及补丁统计的就绪通知回调。
     notify_viewer = None
     if on_launched is not None:
         def notify_viewer(viewer_result: dict) -> None:
-            """为查看器就绪结果补全 viewer 名称并通知上层输出。"""
-            on_launched({"viewer": viewer, **viewer_result})
+            """为查看器就绪结果补全 viewer 名称与统计元信息并通知上层输出。"""
+            on_launched({"viewer": viewer, **viewer_result, **patch_meta})
 
     # 只启动选中的查看器。启动错误直接返回给调用方。
     if viewer == "pierre-diffs":
+        assert display_patch is not None
         full_patch = None
         if include_full_files is not False:
-            full_patch = review_patch.create_patch(before, after, full_context=True)
+            raw_full_patch = review_patch.create_patch(before, after, full_context=True)
+            if not exact_eol and eol_changes:
+                full_patch = review_patch.normalize_patch_eol(
+                    before,
+                    after,
+                    raw_full_patch,
+                    eol_changes,
+                    full_context=True,
+                )
+            else:
+                full_patch = raw_full_patch
         result = open_pierre_diffs.open_comparison(
             executable,
-            patch,
+            display_patch,
             language,
             title,
             original_path=original_path,
@@ -223,12 +273,15 @@ def open_comparison(
             limit_full_files=include_full_files is None,
             open_browser=open_browser,
             output_path=validated_output,
+            eol_changes=eol_changes,
+            alternate_patch=alt_patch,
+            initial_ignore_eol=not exact_eol,
         )
     elif viewer == "difit":
-        assert patch is not None
+        assert display_patch is not None
         result = open_difit.open_comparison(
             executable,
-            patch,
+            display_patch,
             wait=wait,
             on_launched=notify_viewer,
         )
@@ -250,12 +303,12 @@ def open_comparison(
             wait=wait,
             on_launched=notify_viewer,
         )
-    return {"viewer": viewer, **result}
+    return {"viewer": viewer, **result, **patch_meta}
 
 
-def export_patch(before: Path, after: Path, destination: Path) -> dict[str, str]:
+def export_patch(before: Path, after: Path, destination: Path) -> dict:
     """
-    将两个快照的差异写入新补丁文件。返回补丁路径或无差异状态。
+    将两个快照的差异写入新补丁文件。返回补丁路径、统计摘要或无差异状态。
     """
     if shutil.which("git") is None:
         raise FileNotFoundError("Git is required to export a review patch.")
@@ -265,6 +318,8 @@ def export_patch(before: Path, after: Path, destination: Path) -> dict[str, str]
     if not patch:
         return {"status": "no-changes"}
 
+    analysis = review_patch.analyze_patch(before, after, patch)
+
     # 独占创建补丁文件，避免覆盖已有的文件。
     output = destination.open("xb")
     try:
@@ -273,22 +328,49 @@ def export_patch(before: Path, after: Path, destination: Path) -> dict[str, str]
     except OSError:
         destination.unlink(missing_ok=True)
         raise
-    return {"status": "generated", "patch": str(destination)}
+
+    result: dict = {
+        "status": "generated",
+        "patch": str(destination),
+        "files": analysis.files,
+        "additions": analysis.additions,
+        "deletions": analysis.deletions,
+    }
+    if analysis.eol_changes:
+        result["eol_changes"] = [change.to_dict() for change in analysis.eol_changes]
+    return result
 
 
-def export_markdown_file(before: Path, after: Path, destination: Path, title: str = "") -> dict:
+def export_markdown_file(
+    before: Path,
+    after: Path,
+    destination: Path,
+    title: str = "",
+    *,
+    exact_eol: bool = False,
+) -> dict:
     """
-    将两个快照的差异导出为按文件分节的 Markdown 审阅文档。返回文件路径及统计或无差异状态。
+    将两个快照的差异导出为按文件分节的 Markdown 审阅文档。返回文件路径、统计及行尾变化或无差异状态。
     """
     if shutil.which("git") is None:
         raise FileNotFoundError("Git is required to export a Markdown review.")
 
     destination = validate_output_path(destination, before, after)
-    patch = review_patch.create_patch(before, after)
-    if not patch:
+    raw_patch = review_patch.create_patch(before, after)
+    if not raw_patch:
         return {"status": "no-changes"}
 
-    return review_markdown.export_markdown(patch, destination, title=title)
+    analysis = review_patch.analyze_patch(before, after, raw_patch)
+    display_patch = raw_patch
+    if not exact_eol and analysis.eol_changes:
+        display_patch = review_patch.normalize_patch_eol(before, after, raw_patch, analysis.eol_changes)
+
+    return review_markdown.export_markdown(
+        display_patch,
+        destination,
+        title=title,
+        eol_changes=analysis.eol_changes,
+    )
 
 
 def main() -> None:
@@ -342,6 +424,11 @@ def main() -> None:
         action="store_true",
         help="Keep difit, Beyond Compare, or VS Code running in the foreground until review ends",
     )
+    parser.add_argument(
+        "--exact-eol",
+        action="store_true",
+        help="Keep byte-exact CRLF/LF line-ending differences in hunks for pierre-diffs, difit, or --markdown-file",
+    )
     parser.set_defaults(include_full_files=None)
     args = parser.parse_args()
 
@@ -354,11 +441,11 @@ def main() -> None:
         args.output is not None
     )
     if args.patch_file is not None:
-        if args.executable is not None or args.title or pierre_only_used or args.wait:
+        if args.executable is not None or args.title or pierre_only_used or args.wait or args.exact_eol:
             parser.error(
                 "--patch-file cannot be combined with viewer options "
                 "(--executable, --title, --language, --original-path, --include-full-files, "
-                "--diff-only, --no-open, --output, --wait)."
+                "--diff-only, --no-open, --output, --wait, --exact-eol)."
             )
     elif args.markdown_file is not None:
         if args.executable is not None or pierre_only_used or args.wait:
@@ -377,11 +464,17 @@ def main() -> None:
             )
         if args.viewer == "difit" and args.title:
             parser.error("--title is not supported with --viewer difit.")
+        if args.viewer in DESKTOP_VIEWERS and args.exact_eol:
+            parser.error(
+                "--exact-eol is only supported with --viewer pierre-diffs, --viewer difit, or --markdown-file."
+            )
         if args.wait and (args.viewer == "pierre-diffs" or (args.viewer is None and pierre_only_used)):
             parser.error(
                 "--wait cannot be combined with --viewer pierre-diffs or Pierre Diffs options "
                 "(--language, --original-path, --include-full-files, --diff-only, --no-open, --output)."
             )
+        if args.wait and args.exact_eol and args.title and args.viewer is None:
+            parser.error("--exact-eol with --wait and --title has no compatible viewer.")
 
     language = args.language if args.language is not None else "en"
     emitted = False
@@ -417,7 +510,13 @@ def main() -> None:
         if args.patch_file is not None:
             result = export_patch(before, proposed, args.patch_file)
         elif args.markdown_file is not None:
-            result = export_markdown_file(before, proposed, args.markdown_file, title=args.title)
+            result = export_markdown_file(
+                before,
+                proposed,
+                args.markdown_file,
+                title=args.title,
+                exact_eol=args.exact_eol,
+            )
         else:
             result = open_comparison(
                 args.viewer,
@@ -432,6 +531,7 @@ def main() -> None:
                 open_browser=not args.no_open,
                 output_path=args.output,
                 wait=args.wait,
+                exact_eol=args.exact_eol,
                 on_launched=emit_result if args.wait else None,
             )
     except KeyboardInterrupt:

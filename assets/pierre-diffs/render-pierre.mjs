@@ -96,9 +96,16 @@ function reportGlsl() {
 }
 
 const input = readFileSync(0, 'utf8');
-const fullFilesMode = process.argv[5];
-const receivesContext = fullFilesMode === '--full-files' || fullFilesMode === '--auto-full-files';
-const { patch, fullPatch } = receivesContext ? JSON.parse(input) : { patch: input };
+const inputMode = process.argv[5];
+const receivesContext = inputMode === '--full-files' || inputMode === '--auto-full-files';
+const receivesJson = receivesContext || inputMode === '--json-input';
+const {
+    patch,
+    fullPatch,
+    eolChanges,
+    altPatch,
+    initialIgnoreEol,
+} = receivesJson ? JSON.parse(input) : { patch: input };
 
 // 将浏览器组件打包进报告。压缩语法高亮数据以控制 HTML 文件大小。
 const { outputFiles } = await build({
@@ -213,7 +220,30 @@ function selectFullFiles(files, budget) {
     return selected;
 }
 
+/** 内嵌切换用备用补丁的压缩后字节上限（2 MiB）。 */
+const MAX_ALT_PATCH_BYTES = 2 * 1024 * 1024;
+
 const reviewData = { patch, sourceLocation: JSON.parse(process.argv[4] || 'null'), plainTextLanguages };
+// 仅在存在行尾格式变化时写入行尾元信息与可选切换补丁，保持常规报告零额外开销。
+if (Array.isArray(eolChanges) && eolChanges.length > 0) {
+    const eolMap = Object.create(null);
+    for (const entry of eolChanges) {
+        const key = JSON.stringify([entry.prevPath ?? entry.path, entry.path]);
+        eolMap[key] = {
+            before: entry.before,
+            after: entry.after,
+            eolOnly: Boolean(entry.eolOnly),
+        };
+    }
+    reviewData.eolChanges = eolMap;
+    if (typeof altPatch === 'string' && altPatch.length > 0 && altPatch !== patch) {
+        const compressedAlt = gzipSync(altPatch).toString('base64');
+        if (Buffer.byteLength(compressedAlt) <= MAX_ALT_PATCH_BYTES) {
+            reviewData.altPatch = compressedAlt;
+            reviewData.initialIgnoreEol = initialIgnoreEol !== false;
+        }
+    }
+}
 const policy = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src " +
     scriptHash(bootstrap) + ' ' + scriptHash(bundle);
 const template = readFileSync(new URL('review-pierre.html', import.meta.url), 'utf8');
@@ -268,11 +298,11 @@ function renderReport(data) {
 }
 
 let report;
-if (fullFilesMode === '--full-files') {
+if (inputMode === '--full-files') {
     report = renderReport({ ...reviewData, fullFiles: packFullFiles(patch, fullPatch) });
 } else {
     report = renderReport(reviewData);
-    if (fullFilesMode === '--auto-full-files') {
+    if (inputMode === '--auto-full-files') {
         // 以精简报告的实际体积为基线，同时限制全文增量和加全文后的总量。
         const budget = Math.min(1024 ** 2, 4 * 1024 ** 2 - Buffer.byteLength(report));
         if (budget > 0) {

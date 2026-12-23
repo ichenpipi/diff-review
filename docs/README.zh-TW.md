@@ -87,7 +87,7 @@ Python 腳本僅需 Python 3.8 或更新版本的標準函式庫，無需第三�
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | 已安裝 Beyond Compare 並具備桌面工作階段。 |
 | [VS Code](../references/vscode.md) | `vscode` | 已安裝 VS Code 1.96+ 並具備桌面工作階段（Linux 請使用非 Snap 版本）。 |
 | [匯出補丁](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git。 |
-| [匯出 Markdown 差異](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。支援 `--title` 設定標題，輸出依檔案分節的統一差異。 |
+| [匯出 Markdown 差異](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。支援 `--title` 與 `--exact-eol`，輸出依檔案分節的統一差異。 |
 
 若想預先安裝網頁檢視器的 npm 套件，可在技能目錄執行對應指南中的 `npm ci` 指令；若執行時缺少套件，Agent 也會依指南安裝後重試。桌面檢視器與執行環境均沿用系統現有安裝。在單次指令結束後會回收子程序樹的執行環境中，可對 Pierre Diffs 傳入 `--no-open`（可選 `--output`）僅產生離線 HTML，對 `difit`、Beyond Compare 或 VS Code 傳入 `--wait` 搭配宿主背景任務保活，或直接匯出 Markdown 差異與補丁。
 
@@ -110,6 +110,7 @@ Python 腳本僅需 Python 3.8 或更新版本的標準函式庫，無需第三�
 - 預設從壓縮後體積最小的檔案開始內嵌全文（全文增量上限 1 MiB，報告總預算 4 MiB）。加上 `--diff-only` 可僅保留差異與一般上下文，加上 `--include-full-files` 則內嵌所有變更文字檔的全文。
 - 傳入 `--no-open` 可僅產生離線 HTML 而不開啟瀏覽器；傳入 `--output "review.html"` 可寫入兩份快照之外的新檔案。
 - 傳入 `--original-path` 會啟用複製原始絕對路徑的功能，同時將該本機路徑寫入 HTML。
+- 當檔案存在 CRLF 與 LF 行尾變化時，Pierre Diffs、difit 與 Markdown 匯出預設折疊行尾雜訊，並在檔案標題徽標、側欄統計與 JSON 輸出（`eol_changes`）中標明行尾轉換；Pierre Diffs 顯示設定提供「忽略行尾差異」開關可切回逐位元組差異，命令列也可傳入 `--exact-eol`；`--patch-file` 始終輸出逐位元組精確補丁。
 - 完整控制項與全文上限請參閱 [Pierre Diffs 指南](../references/pierre-diffs.md)。
 
 若需要標準 Git patch 或依檔案分節的 Markdown 差異，可輸出至兩份快照之外的新檔案：
@@ -119,7 +120,7 @@ python -B "<技能目錄>/scripts/open_review.py" "<Before 路徑>" "<After 路�
 python -B "<技能目錄>/scripts/open_review.py" "<Before 路徑>" "<After 路徑>" --markdown-file "review.md" --title "Review"
 ```
 
-腳本會以 JSON 回傳輸出檔案路徑（匯出 Markdown 時一併回傳變更檔案數與增刪行統計）。完整 Agent 審閱流程見 [SKILL.md](../SKILL.md)。
+腳本會以 JSON 回傳輸出檔案路徑、變更檔案數與增刪行統計（存在行尾變化時一併回傳 `eol_changes`）。完整 Agent 審閱流程見 [SKILL.md](../SKILL.md)。
 
 ## 倉庫目錄結構
 

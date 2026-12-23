@@ -31,7 +31,7 @@ The script asks the default browser to open the report. The sidebar shows the ch
 - Select **Show full file** on a file header to expand its embedded context. Select it again to return to the diff.
 - Use the arrow next to a file heading to collapse or expand that file. Use the top controls to collapse or expand files together.
 - The theme menu has automatic, light, and dark modes, with light and dark submenus for choosing palettes. Reset restores `pierre-light` and `pierre-dark`.
-- Use settings to adjust the background, line numbers, font size, wrapping, change markers, inline highlighting, and language.
+- Use settings to adjust the background, line numbers, font size, wrapping, change markers, inline highlighting, and language. When a report contains line-ending transitions (such as `LF → CRLF`), affected file headers display a transition badge, the lower-left summary adds a **Line endings** file count, and settings expose an **Ignore line endings** switch (enabled by default to focus on content changes; turn it off or pass `--exact-eol` to inspect raw byte-exact line-ending hunks).
 - In the diff, hold Ctrl while scrolling or use Ctrl with plus or minus to zoom. You can use the plus key on the numeric keypad or the key that shares the equals sign. On macOS, you can also use Command.
 - Pass `--original-path` to enable copying original absolute paths. For a directory review, the report joins each relative diff path to the supplied original directory. Renames use the new name and deletions use the original name. The report contains the supplied local path.
 - Drag to select and copy code, including unchanged lines. Click a line number to select one line. Drag across line numbers or hold Shift and click to select a range.
@@ -39,7 +39,7 @@ The script asks the default browser to open the report. The sidebar shows the ch
 
 On a phone, the report opens in unified view. Use the top control to switch layouts. Open the file tree from its icon. The file panel initially collapses the summary. Selecting a file closes the panel and jumps to that diff.
 
-Verify the changes, including whitespace and both spellings of renamed files. The script returns the report path. If it returns `generated`, the HTML is ready to share or open manually. Verify the report in a browser before reporting that it is open.
+Verify the changes, including whitespace and both spellings of renamed files, and check `files`, `additions`, `deletions`, and any unexpected `eol_changes` in the script's JSON output. The script returns the report path. If it returns `generated`, the HTML is ready to share or open manually. Verify the report in a browser before reporting that it is open.
 
 In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), still run `pierre-diffs` normally when a desktop browser is available, and always include the returned `report` path in your reply. Because a cold-started browser or a slow URL handoff may not survive command exit, a `launched` status or a zero exit code alone does not guarantee that the browser tab stayed open. Do not claim the tab is verified open from exit code `0` alone, and do not skip web viewers for a desktop viewer just because `pierre-diffs` does not support `--wait`. Pass `--no-open` only when no browser is available, launching a browser is unwanted, or you only need a file to share.
 

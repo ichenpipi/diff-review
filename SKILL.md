@@ -24,6 +24,7 @@ Use Python 3.8 or later for the commands below. Substitute `python3` or `py -3` 
 1. Confirm the baseline. For a proposal, use the working-tree contents from the start of the proposal, including existing local edits. For changes already applied, use the saved pre-change snapshot or the version the user specifies. Report any baseline you cannot verify.
 2. Prepare `Before` and `After` in a temporary directory. For one file, pass two files. For multiple files, use directories containing only the files in scope and keep their relative paths. Put new files only in `After` and deleted files only in `Before`.
 3. Build `After` from the reviewed change. If you have only a patch, check that it applies to a temporary copy, apply it there, then verify the result. Match the snapshot contents to the scope of the proposal.
+4. Preserve exact file bytes and line endings when building snapshots. Prefer direct binary copies of the original working-tree files taken before editing. On Windows repositories using `core.autocrlf=true`, do not write raw LF output from `git show` into `Before` while copying CRLF working-tree files into `After` without matching line endings.
 
 Make edits in the review directory on the snapshots only.
 
@@ -63,8 +64,8 @@ Use the viewer the user specifies. For remote or mobile review, prefer Pierre Di
 
 | Viewer | `--viewer` | Opens in | Optional arguments |
 | --- | --- | --- | --- |
-| [Pierre Diffs](references/pierre-diffs.md) / [简体中文](references/pierre-diffs.zh-CN.md) | `pierre-diffs` | Browser with a shareable offline HTML report | `--title`, `--language`, `--original-path`, `--include-full-files`, `--diff-only`, `--no-open`, `--output` |
-| [difit](references/difit.md) / [简体中文](references/difit.zh-CN.md) | `difit` | Local server and browser | `--wait` |
+| [Pierre Diffs](references/pierre-diffs.md) / [简体中文](references/pierre-diffs.zh-CN.md) | `pierre-diffs` | Browser with a shareable offline HTML report | `--title`, `--language`, `--original-path`, `--include-full-files`, `--diff-only`, `--no-open`, `--output`, `--exact-eol` |
+| [difit](references/difit.md) / [简体中文](references/difit.zh-CN.md) | `difit` | Local server and browser | `--wait`, `--exact-eol` |
 | [Beyond Compare](references/beyond-compare.md) / [简体中文](references/beyond-compare.zh-CN.md) | `beyond-compare` | Desktop application | `--title`, `--executable`, `--wait` |
 | [VS Code](references/vscode.md) / [简体中文](references/vscode.zh-CN.md) | `vscode` | Editor window | `--title`, `--executable`, `--wait` |
 
@@ -73,6 +74,8 @@ Use the viewer the user specifies. For remote or mobile review, prefer Pierre Di
 - If the current viewer is still unavailable, explain why. Try the next eligible viewer only when the user did not specify one.
 
 Pierre Diffs and difit display the Git patch between the snapshots. They identify binary changes by status. Pierre Diffs, difit, and VS Code directory comparisons return `no-changes` when the snapshots match.
+
+For CRLF/LF line-ending differences, Pierre Diffs, difit, and `--markdown-file` collapse line-ending-only noise in diff hunks by default while keeping pure line-ending-only files in the list and reporting every transition (such as `LF -> CRLF`) in viewer badges/notes and in the JSON `eol_changes` field; pass `--exact-eol` to keep byte-exact CRLF/LF hunks. Patch-based modes (`pierre-diffs`, `difit`, `--patch-file`, `--markdown-file`) return `files`, `additions`, and `deletions` (plus `eol_changes` when present). Check those counts and any unexpected `eol_changes` before presenting the review so accidental snapshot line-ending mismatches are fixed immediately.
 
 After opening a viewer, use its guide to verify the paths and differences. Do not assume that a zero exit code or a `launched` status alone proves an interactive window stayed open. In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), keep the viewer order above instead of skipping web viewers for a desktop app:
 
@@ -84,7 +87,7 @@ For remote review, attach the Pierre Diffs HTML report if the host supports atta
 
 ## Export a patch without a viewer
 
-If a patch is the intended output, or the environment cannot provide a usable viewer or HTML report, export the patch with Git. Choose a new file outside both snapshots that the user can access. The script returns `generated` and the patch path, or `no-changes` when the snapshots match. For binary files, the patch records a change marker.
+If a patch is the intended output, or the environment cannot provide a usable viewer or HTML report, export the patch with Git. Choose a new file outside both snapshots that the user can access. The script always writes a byte-exact Git patch and returns `generated`, the patch path, `files`, `additions`, `deletions` (plus `eol_changes` when line endings changed), or `no-changes` when the snapshots match. For binary files, the patch records a change marker.
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "<output path>/review.patch"
@@ -100,7 +103,7 @@ When the client renders Markdown natively (such as an IDE preview or Markdown ar
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "<output path>/review.md" --title "<review title>"
 ```
 
-Each file appears in a summary table and its own section with a clean unified `diff` code block (dynamic backtick fences prevent conflicts with Markdown diffs). Binary changes, empty additions or deletions, pure renames, and file mode changes are noted clearly without empty code blocks. If Git is missing, explain why Markdown export is unavailable and provide the snapshot paths.
+Each file appears in a summary table and its own section with a clean unified `diff` code block (dynamic backtick fences prevent conflicts with Markdown diffs). Binary changes, empty additions or deletions, pure renames, file mode changes, and line-ending changes are noted clearly without empty code blocks. CRLF/LF noise is collapsed by default while keeping line-ending transitions visible; pass `--exact-eol` to preserve raw line-ending hunks. If Git is missing, explain why Markdown export is unavailable and provide the snapshot paths.
 
 ## Viewer arguments
 
@@ -115,5 +118,6 @@ Each file appears in a summary table and its own section with a clean unified `d
 | `--no-open` | Generate the Pierre Diffs offline HTML report without launching a browser (`status: "generated"`). |
 | `--output "<output path>"` | Write the Pierre Diffs offline HTML report to a specific new file outside both snapshots. |
 | `--wait` | Keep `difit`, `beyond-compare`, or `vscode` running in the foreground after flushing the launch JSON until the review finishes. Not supported with `pierre-diffs`. |
+| `--exact-eol` | Keep byte-exact CRLF/LF line-ending differences in diff hunks for `pierre-diffs` (starts with the **Ignore line endings** toggle off), `difit`, or `--markdown-file`. Not supported with `--patch-file` (always byte-exact) or desktop viewers. |
 
 Run `-h` or `--help` for command usage.

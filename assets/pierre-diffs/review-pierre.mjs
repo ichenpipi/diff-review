@@ -5,7 +5,7 @@ import { setIcon, setupThemeMenu } from './review-theme.mjs';
 import { labelControl, setLanguage, text } from './review-language.mjs';
 import { setupSidebar } from './review-sidebar.mjs';
 import { createCopyPathControl } from './review-copy.mjs';
-import { fullFileKey, loadFullFile } from './review-full-files.mjs';
+import { decompressGzipText, fullFileKey, loadFullFile } from './review-full-files.mjs';
 
 const gitStatuses = {
     new: 'added',
@@ -69,30 +69,93 @@ function withFoldState(item, collapsed) {
 }
 
 /**
+ * 返回文件行尾变更元信息的查找键，在规范化与原始补丁之间保持稳定。
+ * @param {import('@pierre/diffs').FileDiffMetadata} file 当前文件的差异
+ * @returns {string} 行尾变更映射键
+ */
+function eolChangeKey(file) {
+    return JSON.stringify([file.prevName ?? file.name, file.name]);
+}
+
+/**
+ * 格式化行尾徽标显示的格式名，仅对 Mixed 做界面本地化。
+ * @param {string} kind 行尾类型名称
+ * @returns {string} 本地化后的展示文本
+ */
+function formatEolKind(kind) {
+    return kind === 'Mixed' ? text('Mixed') : kind;
+}
+
+/**
+ * 为行尾徽标写入当前语言的展示文本、提示和无障碍名称。
+ * @param {HTMLElement} badge 行尾徽标节点
+ * @param {{before: string, after: string, eolOnly: boolean}} eol 行尾变化元信息
+ */
+function applyEolBadgeCopy(badge, eol) {
+    const transition = formatEolKind(eol.before) + ' \u2192 ' + formatEolKind(eol.after);
+    const prefix = eol.eolOnly ? text('Line endings only') : text('Line endings changed');
+    const lang = document.documentElement.lang;
+    const separator = lang.startsWith('zh') || lang === 'ja' ? '\uff1a' : ': ';
+    const description = prefix + separator + transition;
+    badge.textContent = transition;
+    badge.title = description;
+    badge.setAttribute('aria-label', description);
+}
+
+/**
  * 打开当前报告，将文件导航、差异列表和显示选项交给 Pierre 组件。
  */
 async function openReview() {
     setLanguage(document.documentElement.lang);
     // 差异组件从补丁读取文件名，复制按钮使用对应的原项目位置。
-    const { patch, sourceLocation, fullFiles, plainTextLanguages } = JSON.parse(document.querySelector('#review-data').textContent);
-    const files = parsePatchFiles(patch, { throwOnError: true }).flatMap((entry) => entry.files);
-    if (files.length === 0) {
-        throw new Error('Pierre Diffs found no files in the patch.');
-    }
-
-    // 将配置为纯文本的语法标记为 text，避免高亮器请求报告中省去的语法模块。
+    const {
+        patch,
+        sourceLocation,
+        fullFiles,
+        plainTextLanguages,
+        eolChanges,
+        altPatch,
+        initialIgnoreEol,
+    } = JSON.parse(document.querySelector('#review-data').textContent);
     const plainTextLanguageNames = new Set(plainTextLanguages);
-    for (const file of files) {
-        const language = file.lang ?? getFiletypeFromFileName(file.name);
-        const previousLanguage = file.lang ?? getFiletypeFromFileName(file.prevName ?? file.name);
-        if (plainTextLanguageNames.has(language) || plainTextLanguageNames.has(previousLanguage)) {
-            file.lang = 'text';
+
+    /**
+     * 解析补丁并应用纯文本语法降级，返回文件差异列表与树路径映射。
+     * @param {string} rawPatch Git 补丁文本
+     * @returns {{files: import('@pierre/diffs').FileDiffMetadata[], fileByPath: Map<string, import('@pierre/diffs').FileDiffMetadata>, paths: string[], foldablePaths: string[]}} 解析结果
+     */
+    function preparePatchView(rawPatch) {
+        const parsedFiles = parsePatchFiles(rawPatch, { throwOnError: true }).flatMap((entry) => entry.files);
+        if (parsedFiles.length === 0) {
+            throw new Error('Pierre Diffs found no files in the patch.');
         }
+
+        // 将配置为纯文本的语法标记为 text，避免高亮器请求报告中省去的语法模块。
+        for (const file of parsedFiles) {
+            const language = file.lang ?? getFiletypeFromFileName(file.name);
+            const previousLanguage = file.lang ?? getFiletypeFromFileName(file.prevName ?? file.name);
+            if (plainTextLanguageNames.has(language) || plainTextLanguageNames.has(previousLanguage)) {
+                file.lang = 'text';
+            }
+        }
+
+        const mapped = mapTreePaths(parsedFiles);
+        const mappedPaths = [...mapped.keys()];
+        return {
+            files: parsedFiles,
+            fileByPath: mapped,
+            paths: mappedPaths,
+            foldablePaths: mappedPaths.filter((path) => mapped.get(path).hunks.length > 0),
+        };
     }
 
-    const fileByPath = mapTreePaths(files);
-    const paths = [...fileByPath.keys()];
-    const foldablePaths = paths.filter((path) => fileByPath.get(path).hunks.length > 0);
+    const initialView = preparePatchView(patch);
+    let currentView = initialView;
+    let showingInitial = true;
+    let viewGeneration = 0;
+    let cachedAltView;
+    let loadingAltPatch = false;
+    const eolCount = eolChanges === undefined ? 0 : Object.keys(eolChanges).length;
     const pane = document.querySelector('#diff-pane');
     const treeHost = document.querySelector('#file-tree');
     const layoutToggle = document.querySelector('#layout-toggle');
@@ -103,7 +166,13 @@ async function openReview() {
     const background = document.querySelector('#background');
     const fontSizeMenu = document.querySelector('#diff-font-size');
     const wrap = document.querySelector('#wrap');
+    const ignoreEolRow = document.querySelector('#ignore-eol-row');
+    const ignoreEolToggle = document.querySelector('#ignore-eol');
     const lineNumbers = document.querySelector('#line-numbers');
+    if (altPatch !== undefined) {
+        ignoreEolRow.hidden = false;
+        ignoreEolToggle.checked = initialIgnoreEol !== false;
+    }
     const viewer = new CodeView();
     let resolveFirstDiff;
     const firstDiffReady = new Promise((resolve) => {
@@ -151,7 +220,7 @@ async function openReview() {
      * 同步批量按钮的展开状态。部分文件已折叠时，按钮用于展开全部。
      */
     function updateFoldAll() {
-        const expanded = foldablePaths.every((path) => !viewer.getItem(path).collapsed);
+        const expanded = currentView.foldablePaths.every((path) => !viewer.getItem(path).collapsed);
         const label = expanded ? 'Collapse all' : 'Expand all';
         foldAll.setAttribute('aria-expanded', String(expanded));
         labelControl(foldAll, label);
@@ -248,8 +317,13 @@ async function openReview() {
             delete message.dataset.i18n;
             message.textContent = '';
             try {
+                const generation = viewGeneration;
                 const opening = item.fileDiff === compact;
                 const next = opening ? await loadFullFile(encoded) : compact;
+                // 若异步解压全文期间用户切换了行尾显示模式，放弃过期结果避免覆盖新视图。
+                if (generation !== viewGeneration) {
+                    return;
+                }
                 // 大文件展开时跳过语法高亮，减少浏览器主线程上的处理时间。
                 if (opening) {
                     const fullLineCount = Math.max(next.additionLines.length, next.deletionLines.length);
@@ -289,7 +363,14 @@ async function openReview() {
      */
     function renderHeaderActions(fileDiff, { item }) {
         const copy = renderCopyFilePath(fileDiff);
-        const compact = fileByPath.get(item.id);
+        const compact = currentView.fileByPath.get(item.id);
+        if (compact === undefined) {
+            return copy;
+        }
+        // 切换至备用行尾模式后，仅对未涉及行尾变化的文件保留全文按钮。
+        if (!showingInitial && eolChanges !== undefined && eolChanges[eolChangeKey(compact)] !== undefined) {
+            return copy;
+        }
         const encoded = fullFiles[fullFileKey(compact)];
         if (encoded === undefined) {
             return copy;
@@ -308,6 +389,39 @@ async function openReview() {
         messages.append(...actions.querySelectorAll('.file-action-message'));
         actions.append(messages);
         return actions;
+    }
+
+    /**
+     * 在文件头统计数字旁显示行尾格式变化徽标。
+     * @param {import('@pierre/diffs').FileDiffMetadata} fileDiff 当前文件的差异
+     * @returns {HTMLElement|undefined} 行尾徽标节点
+     */
+    function renderHeaderMetadata(fileDiff) {
+        const eol = eolChanges[eolChangeKey(fileDiff)];
+        if (eol === undefined) {
+            return undefined;
+        }
+
+        const badge = document.createElement('span');
+        badge.className = 'file-eol-badge';
+        badge.dataset.eolBefore = eol.before;
+        badge.dataset.eolAfter = eol.after;
+        badge.dataset.eolOnly = eol.eolOnly ? '1' : '0';
+        applyEolBadgeCopy(badge, eol);
+        return badge;
+    }
+
+    /**
+     * 切换界面语言后刷新已挂载的行尾徽标文本与提示。
+     */
+    function updateEolBadges() {
+        for (const badge of pane.querySelectorAll('.file-eol-badge')) {
+            applyEolBadgeCopy(badge, {
+                before: badge.dataset.eolBefore,
+                after: badge.dataset.eolAfter,
+                eolOnly: badge.dataset.eolOnly === '1',
+            });
+        }
     }
 
     /**
@@ -337,12 +451,13 @@ async function openReview() {
              * 文件差异提交到页面后的回调。
              */
             onPostRender(_node, _instance, phase, { item }) {
-                if (phase === 'mount' && item.id === paths[0]) {
+                if (phase === 'mount' && item.id === currentView.paths[0]) {
                     resolveFirstDiff();
                 }
             },
             renderHeaderPrefix: renderFoldPrefix,
             renderHeaderFilenameSuffix: fullFiles === undefined ? renderCopyFilePath : renderHeaderActions,
+            ...(eolChanges !== undefined ? { renderHeaderMetadata } : {}),
             hunkSeparators: 'line-info-basic',
             layout: { gap: 1, paddingTop: 0, paddingBottom: 12 },
         });
@@ -364,7 +479,7 @@ async function openReview() {
         themeOptions = options;
         updateDisplay();
     });
-    viewer.setItems(Array.from(fileByPath, ([id, fileDiff]) => ({
+    viewer.setItems(Array.from(currentView.fileByPath, ([id, fileDiff]) => ({
         id, type: 'diff', fileDiff, collapsed: false, version: 0,
     })));
 
@@ -373,7 +488,7 @@ async function openReview() {
      * @param {string|undefined} path 文件树路径
      */
     function scrollToFile(path) {
-        if (fileByPath.has(path)) {
+        if (currentView.fileByPath.has(path)) {
             closeFilesDrawer();
             const item = viewer.getItem(path);
             if (item.collapsed) {
@@ -405,9 +520,9 @@ async function openReview() {
     }
 
     // 文件树与差异列表共用路径标识，选择已折叠的文件也能定位其标题。
-    const entries = Array.from(fileByPath, ([path, file]) => ({ path, status: gitStatuses[file.type] }));
+    const entries = Array.from(currentView.fileByPath, ([path, file]) => ({ path, status: gitStatuses[file.type] }));
     const tree = new FileTree({
-        paths,
+        paths: currentView.paths,
         gitStatus: entries,
         search: true,
         unsafeCSS: [
@@ -444,7 +559,7 @@ async function openReview() {
             }`,
         ].join('\n'),
         initialExpansion: 'open',
-        initialSelectedPaths: [paths[0]],
+        initialSelectedPaths: [currentView.paths[0]],
         /**
          * 将选中的文件定位到差异区顶部。
          * @param {readonly string[]} selectedPaths 当前选中的路径
@@ -458,7 +573,63 @@ async function openReview() {
     const treeRoot = tree.getFileTreeContainer().shadowRoot;
     treeRoot.addEventListener('click', revisitSelectedFile, { capture: true });
     treeRoot.addEventListener('keydown', revisitSelectedFile, { capture: true });
-    const updateSidebarLanguage = setupSidebar(tree, entries, files);
+    const sidebar = setupSidebar(tree, entries, currentView.files, eolCount);
+
+    /**
+     * 按“忽略行尾差异”开关状态在规范化补丁与原始补丁之间切换展示。
+     */
+    async function applyIgnoreEolToggle() {
+        if (altPatch === undefined || loadingAltPatch) {
+            return;
+        }
+
+        const wantInitial = ignoreEolToggle.checked === (initialIgnoreEol !== false);
+        if (wantInitial === showingInitial) {
+            return;
+        }
+
+        // 首次切换到备用补丁时按需解压并缓存解析结果。
+        let nextView;
+        if (wantInitial) {
+            nextView = initialView;
+        } else if (cachedAltView !== undefined) {
+            nextView = cachedAltView;
+        } else {
+            loadingAltPatch = true;
+            ignoreEolToggle.disabled = true;
+            try {
+                const decodedPatch = await decompressGzipText(altPatch);
+                cachedAltView = preparePatchView(decodedPatch);
+                nextView = cachedAltView;
+            } catch (error) {
+                console.error(error);
+                ignoreEolToggle.checked = showingInitial === (initialIgnoreEol !== false);
+                return;
+            } finally {
+                loadingAltPatch = false;
+                ignoreEolToggle.disabled = false;
+            }
+        }
+
+        viewGeneration += 1;
+        showingInitial = wantInitial;
+        currentView = nextView;
+        const nextItems = Array.from(currentView.fileByPath, ([id, fileDiff]) => {
+            const previous = viewer.getItem(id);
+            const collapsed = previous !== undefined && fileDiff.hunks.length > 0 ? previous.collapsed : false;
+            const version = previous !== undefined ? previous.version + 1 : 0;
+            return { id, type: 'diff', fileDiff, collapsed, version };
+        });
+        viewer.setItems(nextItems);
+
+        const nextEntries = Array.from(currentView.fileByPath, ([path, file]) => ({
+            path,
+            status: gitStatuses[file.type],
+        }));
+        sidebar.updateData(nextEntries, currentView.files);
+        foldAll.hidden = currentView.foldablePaths.length === 0;
+        updateFoldAll();
+    }
 
     // 连接布局、批量折叠和显示设置。
     layoutToggle.addEventListener('click', () => {
@@ -475,11 +646,11 @@ async function openReview() {
         }
     });
     updateLayoutLabel();
-    foldAll.hidden = foldablePaths.length === 0;
+    foldAll.hidden = currentView.foldablePaths.length === 0;
     updateFoldAll();
     foldAll.addEventListener('click', () => {
         const collapsed = foldAll.getAttribute('aria-expanded') === 'true';
-        viewer.setItems(paths.map((path) => {
+        viewer.setItems(currentView.paths.map((path) => {
             const item = viewer.getItem(path);
             if (item.fileDiff.hunks.length === 0) {
                 return item;
@@ -534,7 +705,10 @@ async function openReview() {
             setLanguage(languageMenu.value);
             updateLayoutLabel();
             updateFoldAll();
-            updateSidebarLanguage();
+            sidebar.updateLanguage();
+            updateEolBadges();
+        } else if (event.target === ignoreEolToggle) {
+            void applyIgnoreEolToggle();
         } else {
             updateDisplay();
         }

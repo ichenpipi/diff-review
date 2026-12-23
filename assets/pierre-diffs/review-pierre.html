@@ -64,6 +64,7 @@
                     </select>
                 </label>
                 <label class="menu-row"><span data-i18n="Word wrap">Word wrap</span><input type="checkbox" class="switch" role="switch" id="wrap"></label>
+                <label class="menu-row" id="ignore-eol-row" hidden><span data-i18n="Ignore line endings">Ignore line endings</span><input type="checkbox" class="switch" role="switch" id="ignore-eol" checked></label>
                 <div class="menu-row">
                     <span data-i18n="Indicator style">Indicator style</span>
                     <div class="segments indicator-options" role="group" data-label="Indicator style" aria-label="Indicator style">
@@ -153,6 +154,7 @@
                     <dt data-i18n="Additions">Additions</dt><dd data-stat="additions"></dd>
                     <dt data-i18n="Deletions">Deletions</dt><dd data-stat="deletions"></dd>
                     <dt data-i18n="Lines" data-title="Lines in the unified diff, including context">Lines</dt><dd data-stat="lines" data-title="Lines in the unified diff, including context"></dd>
+                    <dt data-i18n="Line endings" data-eol-stat hidden>Line endings</dt><dd data-stat="eol" data-eol-stat hidden></dd>
                 </dl>
             </details>
             <footer class="powered-by">

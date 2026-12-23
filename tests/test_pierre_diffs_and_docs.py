@@ -8,6 +8,9 @@ DIFF_REVIEW_REQUIRE_PIERRE=1 时强制要求依赖就绪）。
 
 from __future__ import annotations
 
+import base64
+import gzip
+import json
 import os
 from pathlib import Path
 import re
@@ -452,6 +455,159 @@ class PierreDiffsAndExtensionTestCase(unittest.TestCase):
             self.assertNotIn("@font-face", html)
             self.assertIn("system-ui, sans-serif", html)
             self.assertTrue((source_modules / "@pierre" / "diffs" / "package.json").is_file())
+
+    def test_pierre_diffs_eol_metadata_toggle_and_zero_overhead_without_eol(self) -> None:
+        """
+        验证 Pierre Diffs 在无行尾变化时保持零多余字段，在存在行尾变化时内嵌徽标元信息、切换补丁与准确统计。
+        """
+        node = self._require_pierre_node()
+        with tempfile.TemporaryDirectory(prefix="diff-review-pierre-eol-") as tmp:
+            root = Path(tmp)
+
+            # 1) 无行尾变化场景：#review-data 不含 eolChanges / altPatch，JSON 含统计但无 eol_changes。
+            clean_before = root / "clean_before"
+            clean_after = root / "clean_after"
+            clean_before.mkdir()
+            clean_after.mkdir()
+            (clean_before / "app.py").write_bytes(b"v = 1\n")
+            (clean_after / "app.py").write_bytes(b"v = 2\n")
+            clean_html = root / "clean.html"
+            clean_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(clean_before),
+                    str(clean_after),
+                    "--viewer",
+                    "pierre-diffs",
+                    "--no-open",
+                    "--output",
+                    str(clean_html),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(clean_proc.returncode, 0, clean_proc.stderr)
+            clean_payload = json.loads(clean_proc.stdout)
+            self.assertEqual((clean_payload["files"], clean_payload["additions"], clean_payload["deletions"]), (1, 1, 1))
+            self.assertNotIn("eol_changes", clean_payload)
+            clean_data_match = re.search(
+                r'<script type="application/json" id="review-data">(.*?)</script>',
+                clean_html.read_text(encoding="utf-8"),
+                re.DOTALL,
+            )
+            self.assertIsNotNone(clean_data_match)
+            assert clean_data_match is not None
+            clean_review_data = json.loads(clean_data_match.group(1))
+            self.assertNotIn("eolChanges", clean_review_data)
+            self.assertNotIn("altPatch", clean_review_data)
+
+            # 2) 存在行尾变化场景（默认模式）：正文折叠行尾噪音，嵌入 eolChanges 与可解压的原始 altPatch。
+            eol_before = root / "eol_before"
+            eol_after = root / "eol_after"
+            eol_before.mkdir()
+            eol_after.mkdir()
+            (eol_before / "main.py").write_bytes(b"a = 1\nb = 2\nc = 3\n")
+            (eol_after / "main.py").write_bytes(b"a = 1\r\nb = 20\r\nc = 3\r\n")
+            (eol_before / "pure.txt").write_bytes(b"p1\np2\n")
+            (eol_after / "pure.txt").write_bytes(b"p1\r\np2\r\n")
+
+            norm_html = root / "norm.html"
+            norm_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(eol_before),
+                    str(eol_after),
+                    "--viewer",
+                    "pierre-diffs",
+                    "--language",
+                    "zh-CN",
+                    "--no-open",
+                    "--output",
+                    str(norm_html),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(norm_proc.returncode, 0, norm_proc.stderr)
+            norm_payload = json.loads(norm_proc.stdout)
+            self.assertEqual((norm_payload["files"], norm_payload["additions"], norm_payload["deletions"]), (2, 1, 1))
+            self.assertEqual(len(norm_payload["eol_changes"]), 2)
+
+            norm_data_match = re.search(
+                r'<script type="application/json" id="review-data">(.*?)</script>',
+                norm_html.read_text(encoding="utf-8"),
+                re.DOTALL,
+            )
+            self.assertIsNotNone(norm_data_match)
+            assert norm_data_match is not None
+            norm_review_data = json.loads(norm_data_match.group(1))
+            self.assertTrue(norm_review_data["initialIgnoreEol"])
+            self.assertIn('["main.py","main.py"]', norm_review_data["eolChanges"])
+            self.assertIn('["pure.txt","pure.txt"]', norm_review_data["eolChanges"])
+            self.assertTrue(norm_review_data["eolChanges"]['["pure.txt","pure.txt"]']["eolOnly"])
+            raw_from_alt = gzip.decompress(base64.b64decode(norm_review_data["altPatch"])).decode("utf-8")
+            self.assertIn("+a = 1\r\n", raw_from_alt)
+            self.assertIn("+p1\r\n", raw_from_alt)
+
+            # 3) --exact-eol 模式：初始保留原始行尾差异，initialIgnoreEol=False 且 altPatch 为规范化补丁。
+            exact_html = root / "exact.html"
+            exact_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(eol_before),
+                    str(eol_after),
+                    "--viewer",
+                    "pierre-diffs",
+                    "--exact-eol",
+                    "--no-open",
+                    "--output",
+                    str(exact_html),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(exact_proc.returncode, 0, exact_proc.stderr)
+            exact_payload = json.loads(exact_proc.stdout)
+            self.assertEqual((exact_payload["files"], exact_payload["additions"], exact_payload["deletions"]), (2, 5, 5))
+            exact_data_match = re.search(
+                r'<script type="application/json" id="review-data">(.*?)</script>',
+                exact_html.read_text(encoding="utf-8"),
+                re.DOTALL,
+            )
+            self.assertIsNotNone(exact_data_match)
+            assert exact_data_match is not None
+            exact_review_data = json.loads(exact_data_match.group(1))
+            self.assertFalse(exact_review_data["initialIgnoreEol"])
+            clean_from_alt = gzip.decompress(base64.b64decode(exact_review_data["altPatch"])).decode("utf-8")
+            self.assertNotIn("-a = 1\n", clean_from_alt)
+            self.assertIn("-b = 2\n+b = 20\n", clean_from_alt)
+
+            # 4) 验证 Node 下 @pierre/diffs 可正常解析规范化与备用补丁（含仅行尾变更的 0-hunk 文件）。
+            parse_check = (
+                "import { parsePatchFiles } from './assets/pierre-diffs/node_modules/@pierre/diffs/dist/index.js';"
+                "const data = JSON.parse(process.argv[1]);"
+                "for (const p of data) {"
+                "  const files = parsePatchFiles(p, { throwOnError: true }).flatMap((e) => e.files);"
+                "  if (files.length !== 2) throw new Error('Unexpected file count: ' + files.length);"
+                "}"
+            )
+            parse_proc = subprocess.run(
+                [node, "--input-type=module", "-e", parse_check, json.dumps([norm_review_data["patch"], raw_from_alt, clean_from_alt])],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(parse_proc.returncode, 0, parse_proc.stderr)
 
 
 if __name__ == "__main__":

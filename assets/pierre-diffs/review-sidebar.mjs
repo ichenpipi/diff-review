@@ -77,17 +77,34 @@ function setupSidebarWidth() {
  * @param {import('@pierre/trees').FileTree} tree 已打开的文件树
  * @param {{path: string, status: string}[]} entries 变更路径和 Git 状态
  * @param {import('@pierre/diffs').FileDiffMetadata[]} files 完整差异列表
- * @returns {function(): void} 界面语言更新后调用的侧栏刷新函数
+ * @param {number} [eolCount=0] 存在行尾格式变化的文件数量
+ * @returns {{updateLanguage: function(): void, updateData: function({path: string, status: string}[], import('@pierre/diffs').FileDiffMetadata[]): void}} 侧栏刷新接口
  */
-export function setupSidebar(tree, entries, files) {
+export function setupSidebar(tree, entries, files, eolCount = 0) {
     setupSidebarWidth();
     const search = document.querySelector('#file-search');
     const filter = document.querySelector('#file-filter');
     const filters = document.querySelector('#file-filters');
-    const totals = summarize(files);
-    const availableStatuses = new Set(entries.map((entry) => entry.status));
-    for (const choice of filters.querySelectorAll('input')) {
-        choice.closest('label').hidden = !availableStatuses.has(choice.value);
+    let currentEntries = entries;
+    let totals = summarize(files);
+
+    // 仅在存在行尾变更文件时展示侧栏中的行尾变更统计行。
+    for (const element of document.querySelectorAll('[data-eol-stat]')) {
+        element.hidden = eolCount <= 0;
+    }
+
+    /**
+     * 按当前文件列表同步状态筛选选项的可见性。
+     */
+    function syncAvailableStatuses() {
+        const availableStatuses = new Set(currentEntries.map((entry) => entry.status));
+        for (const choice of filters.querySelectorAll('input')) {
+            const available = availableStatuses.has(choice.value);
+            choice.closest('label').hidden = !available;
+            if (!available) {
+                choice.checked = false;
+            }
+        }
     }
 
     /**
@@ -96,13 +113,28 @@ export function setupSidebar(tree, entries, files) {
     function applyFilters() {
         const selected = new Set(Array.from(filters.querySelectorAll('input:checked'), (input) => input.value));
         const visibleEntries = selected.size > 0
-            ? entries.filter((entry) => selected.has(entry.status))
-            : entries;
+            ? currentEntries.filter((entry) => selected.has(entry.status))
+            : currentEntries;
         tree.resetPaths(visibleEntries.map((entry) => entry.path));
         tree.setGitStatus(visibleEntries);
         filter.setAttribute('aria-pressed', String(selected.size > 0));
         document.querySelector('#filter-clear').disabled = selected.size === 0;
     }
+
+    /**
+     * 按当前页面语言格式化并刷新侧栏统计数字。
+     */
+    function renderStats() {
+        const format = new Intl.NumberFormat(document.documentElement.lang);
+        for (const [key, value] of Object.entries(totals)) {
+            document.querySelector('[data-stat="' + key + '"]').textContent = format.format(value);
+        }
+        if (eolCount > 0) {
+            document.querySelector('[data-stat="eol"]').textContent = format.format(eolCount);
+        }
+    }
+
+    syncAvailableStatuses();
 
     // 移开输入焦点会先关闭搜索。记下按下按钮时的状态，避免单击时又把它打开。
     // 不取消 pointerdown，WebKit 的触摸操作需要它继续合成 click。
@@ -155,7 +187,7 @@ export function setupSidebar(tree, entries, files) {
     /**
      * 更新搜索、状态标签和统计数字的当前语言。
      */
-    function updateSidebarLanguage() {
+    function updateLanguage() {
         tree.setLabels({
             searchPlaceholder: text('Search files'),
             containsGitStatusTitle: text('Contains changed files'),
@@ -166,12 +198,31 @@ export function setupSidebar(tree, entries, files) {
                 renamed: text('Renamed'),
             },
         });
-        const format = new Intl.NumberFormat(document.documentElement.lang);
-        for (const [key, value] of Object.entries(totals)) {
-            document.querySelector('[data-stat="' + key + '"]').textContent = format.format(value);
-        }
+        renderStats();
     }
 
-    updateSidebarLanguage();
-    return updateSidebarLanguage;
+    /**
+     * 切换补丁展示模式后刷新文件树条目与侧栏统计数字。
+     * @param {{path: string, status: string}[]} nextEntries 新模式下的路径与状态
+     * @param {import('@pierre/diffs').FileDiffMetadata[]} nextFiles 新模式下的文件差异列表
+     */
+    function updateData(nextEntries, nextFiles) {
+        const entriesChanged = (
+            nextEntries.length !== currentEntries.length ||
+            nextEntries.some((entry, index) => (
+                entry.path !== currentEntries[index].path ||
+                entry.status !== currentEntries[index].status
+            ))
+        );
+        totals = summarize(nextFiles);
+        if (entriesChanged) {
+            currentEntries = nextEntries;
+            syncAvailableStatuses();
+            applyFilters();
+        }
+        renderStats();
+    }
+
+    updateLanguage();
+    return { updateLanguage, updateData };
 }

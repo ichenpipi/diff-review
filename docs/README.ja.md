@@ -87,7 +87,7 @@ Python スクリプトは Python 3.8 以降の標準ライブラリのみで動�
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Beyond Compare 本体とデスクトップセッション。 |
 | [VS Code](../references/vscode.md) | `vscode` | VS Code 1.96 以降とデスクトップセッション（Linux は非 Snap 版を使用）。 |
 | [パッチ出力](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git。 |
-| [Markdown 差分出力](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。`--title` に対応し、ファイル別の unified diff を出力します。 |
+| [Markdown 差分出力](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。`--title` と `--exact-eol` に対応し、ファイル別の unified diff を出力します。 |
 
 Web ビューアの npm パッケージを事前に導入する場合は、スキルディレクトリで各ガイドの `npm ci` コマンドを実行します。不足している場合は実行時にエージェントがガイドに従って導入し再試行します。デスクトップアプリやランタイムは既存のシステム環境を使用します。コマンド終了時に子プロセスツリーが回収される実行環境では、Pierre Diffs に `--no-open`（任意で `--output`）を指定してオフライン HTML のみ生成するか、`difit`・Beyond Compare・VS Code に `--wait` を指定してホストのバックグラウンドタスクで維持するか、Markdown 差分またはパッチを直接出力してください。
 
@@ -110,6 +110,7 @@ HTML を共有する前に、含まれる内容を確認してください。
 - 既定では、圧縮後サイズの小さい変更ファイルから順に全文を埋め込みます（全文の追加上限 1 MiB、レポート合計予算 4 MiB）。差分と通常のコンテキストのみにする場合は `--diff-only`、すべての変更テキストファイル全文を含める場合は `--include-full-files` を指定します。
 - ブラウザを開かずにオフライン HTML のみ生成する場合は `--no-open`、2 つのスナップショット外の新しいファイルへ書き出す場合は `--output "review.html"` を指定します。
 - `--original-path` を渡すと元の絶対パスをコピーできるようになりますが、そのローカルパスが HTML 内に書き込まれます。
+- ファイルに CRLF と LF の改行コード変化がある場合、Pierre Diffs・difit・Markdown 出力は既定で改行コードのみのノイズを折りたたみ、ファイル見出しのバッジ、サイドバー統計、JSON 出力（`eol_changes`）で変換内容を示します。Pierre Diffs の表示設定にある「改行コードの差異を無視」スイッチや CLI の `--exact-eol` でバイト単位の改行差分へ切り替えられ、`--patch-file` は常にバイト単位の正確なパッチを出力します。
 - 詳しい操作方法とサイズ上限は [Pierre Diffs ガイド](../references/pierre-diffs.md) を参照してください。
 
 標準の Git パッチやファイル別 Markdown 差分が必要な場合は、2 つのスナップショット外の新しいファイルへ出力します。
@@ -119,7 +120,7 @@ python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After pat
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-スクリプトは出力ファイルのパスを JSON で返します（Markdown 出力時は変更ファイル数と増減行数も返します）。エージェント向けの詳細な手順は [SKILL.md](../SKILL.md) を参照してください。
+スクリプトは出力ファイルのパス、変更ファイル数、増減行数を JSON で返します（改行コードの変化がある場合は `eol_changes` も返します）。エージェント向けの詳細な手順は [SKILL.md](../SKILL.md) を参照してください。
 
 ## リポジトリ構成
 

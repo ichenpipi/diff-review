@@ -87,7 +87,7 @@ Python 脚本仅使用 Python 3.8 及以上版本的标准库，无需安装第�
 | [Beyond Compare](../references/beyond-compare.zh-CN.md) | `beyond-compare` | 已安装 Beyond Compare，且可访问桌面会话。 |
 | [VS Code](../references/vscode.zh-CN.md) | `vscode` | 已安装 VS Code 1.96+ 且可访问桌面会话（Linux 请使用非 Snap 版）。 |
 | [导出补丁](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git。 |
-| [导出 Markdown 差异](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。支持 `--title` 设置标题，输出按文件分节的统一差异。 |
+| [导出 Markdown 差异](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git。支持 `--title` 与 `--exact-eol`，输出按文件分节的统一差异。 |
 
 如需提前安装网页查看器的 npm 依赖，在技能目录运行对应指南里的 `npm ci` 命令。运行时缺少依赖，Agent 会按指南安装后重试。桌面查看器和运行时均使用本机已有安装。在单次命令结束后会回收子进程树的执行环境中，可对 Pierre Diffs 传入 `--no-open`（可选 `--output`）仅生成离线 HTML，对 `difit`、Beyond Compare 或 VS Code 传入 `--wait` 配合宿主后台任务保活，或直接导出 Markdown 差异与补丁。
 
@@ -110,6 +110,7 @@ Python 脚本仅使用 Python 3.8 及以上版本的标准库，无需安装第�
 - 默认从打包后体积最小的文件开始附带全文（全文增量上限 1 MiB，报告总预算 4 MiB）。加 `--diff-only` 可只保留差异及常规上下文，加 `--include-full-files` 可附带所有变更文本文件的全文。
 - 传入 `--no-open` 可仅生成离线 HTML 而不打开浏览器；传入 `--output "review.html"` 可写入两份快照之外的新文件。
 - 传入 `--original-path` 会启用复制原项目绝对路径功能，同时也会把该本机路径写入 HTML。
+- 文件存在 CRLF 与 LF 行尾变化时，Pierre Diffs、difit 与 Markdown 导出默认折叠行尾噪音，并在文件头徽标、侧栏统计与 JSON 输出（`eol_changes`）中标明行尾转换；Pierre Diffs 显示设置提供“忽略行尾差异”开关可切回逐字节差异，命令行也可传入 `--exact-eol`；`--patch-file` 始终输出逐字节精确补丁。
 - 完整交互功能和体积限制见 [Pierre Diffs 指南](../references/pierre-diffs.zh-CN.md)。
 
 如需导出标准 Git 补丁或按文件分节的 Markdown 差异，将其写入两份快照之外的新文件：
@@ -119,7 +120,7 @@ python -B "<技能目录>/scripts/open_review.py" "<Before 路径>" "<After 路�
 python -B "<技能目录>/scripts/open_review.py" "<Before 路径>" "<After 路径>" --markdown-file "review.md" --title "Review"
 ```
 
-脚本以 JSON 返回输出文件路径（导出 Markdown 时同时返回变更文件数与增删行统计）。完整 Agent 审阅流程见 [SKILL.md](../SKILL.md)。
+脚本以 JSON 返回输出文件路径、变更文件数与增删行统计（存在行尾变化时一并返回 `eol_changes`）。完整 Agent 审阅流程见 [SKILL.md](../SKILL.md)。
 
 ## 仓库目录结构
 

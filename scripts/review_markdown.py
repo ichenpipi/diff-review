@@ -5,21 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import re
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
+from review_patch import (
+    EolChange,
+    GIT_UNESCAPE_MAP,
+    parse_diff_git_line,
+    read_git_header_token,
+    split_patch_blocks,
+    strip_git_prefix,
+    unescape_git_path,
+)
 
-# 识别 Git C 风格引号路径中的单字符控制转义。
-GIT_UNESCAPE_MAP = {
-    ord("a"): 0x07,
-    ord("b"): 0x08,
-    ord("f"): 0x0C,
-    ord("n"): 0x0A,
-    ord("r"): 0x0D,
-    ord("t"): 0x09,
-    ord("v"): 0x0B,
-    ord("\\"): 0x5C,
-    ord('"'): 0x22,
-}
 
 # 控制字符到单字母转义序列的映射，与 Git C 风格引号转义保持一致。
 CONTROL_CHAR_ESCAPES = {
@@ -80,99 +77,6 @@ class FileDiffSection:
 
     # 清爽统一差异正文行列表（从 --- / +++ / @@ 起；无文本差异时为空列表）
     diff_lines: Tuple[str, ...]
-
-
-def unescape_git_path(raw: bytes) -> str:
-    """
-    还原 Git 补丁头中的路径字符串（兼容 C 风格双引号转义与非 ASCII 原始字节）。
-
-    :param raw: 补丁头中提取的原始路径字节串
-    :returns: 解码并反转义后的路径文本
-    """
-    if len(raw) >= 2 and raw[0] == 0x22 and raw[-1] == 0x22:
-        inner = raw[1:-1]
-        decoded = bytearray()
-        index = 0
-        length = len(inner)
-        while index < length:
-            current = inner[index]
-            if current == 0x5C and index + 1 < length:
-                next_byte = inner[index + 1]
-                if next_byte in GIT_UNESCAPE_MAP:
-                    decoded.append(GIT_UNESCAPE_MAP[next_byte])
-                    index += 2
-                    continue
-                if index + 3 < length:
-                    octal_slice = inner[index + 1:index + 4]
-                    if all(0x30 <= b <= 0x37 for b in octal_slice):
-                        decoded.append(int(octal_slice.decode("ascii"), 8))
-                        index += 4
-                        continue
-            decoded.append(current)
-            index += 1
-        return decoded.decode("utf-8", errors="replace")
-    return raw.decode("utf-8", errors="replace")
-
-
-def strip_git_prefix(path_text: str, prefix: str) -> str:
-    """
-    移除 Git 补丁路径开头的 a/ 或 b/ 前缀（兼容 Python 3.8）。
-
-    :param path_text: 反转义后的路径文本
-    :param prefix: 预期移除的前缀（例如 "a/" 或 "b/"）
-    :returns: 去掉前缀后的相对路径
-    """
-    if path_text.startswith(prefix):
-        return path_text[len(prefix):]
-    return path_text
-
-
-def read_git_header_token(line: bytes, start: int) -> Tuple[bytes, int]:
-    """
-    从 diff --git 头部行中读取单个路径标记，支持带转义的双引号路径。
-
-    :param line: diff --git 行的原始字节串
-    :param start: 当前读取起始字节偏移
-    :returns: (提取的路径字节串, 下一个可读偏移位置)
-    """
-    length = len(line)
-    while start < length and line[start] == 0x20:
-        start += 1
-    if start >= length:
-        return b"", start
-
-    # 双引号包裹的路径逐字节扫描至未转义的结束双引号。
-    if line[start] == 0x22:
-        index = start + 1
-        while index < length:
-            if line[index] == 0x5C and index + 1 < length:
-                index += 2
-                continue
-            if line[index] == 0x22:
-                return line[start:index + 1], index + 1
-            index += 1
-        return line[start:], length
-
-    # 未加引号的路径按 " b/" 分隔符或行尾切分。
-    separator = line.find(b" b/", start)
-    if separator != -1:
-        return line[start:separator], separator + 1
-    return line[start:], length
-
-
-def parse_diff_git_line(line: bytes) -> Tuple[str, str]:
-    """
-    解析 diff --git 头部行，提取左右两侧相对路径。
-
-    :param line: 以 b"diff --git " 开头的原始字节行
-    :returns: (旧路径, 新路径)
-    """
-    rest = line[len(b"diff --git "):]
-    left_raw, next_pos = read_git_header_token(rest, 0)
-    right_raw, _ = read_git_header_token(rest, next_pos)
-    old_path = strip_git_prefix(unescape_git_path(left_raw), "a/")
-    new_path = strip_git_prefix(unescape_git_path(right_raw), "b/")
-    return old_path, new_path
 
 
 def escape_control_chars(text: str, *, escape_quotes_and_backslash: bool = False) -> str:
@@ -374,11 +278,8 @@ def parse_patch(patch: bytes) -> List[FileDiffSection]:
     :param patch: review_patch.create_patch 返回的原始补丁字节串
     :returns: 解析得到的文件审阅节列表
     """
-    if not patch:
-        return []
-    blocks = re.split(rb"(?m)(?=^diff --git )", patch)
     sections: List[FileDiffSection] = []
-    for block in blocks:
+    for block in split_patch_blocks(patch):
         section = parse_patch_block(block)
         if section is not None:
             sections.append(section)
@@ -434,20 +335,35 @@ def format_section_path(section: FileDiffSection, *, escape_table_pipe: bool = F
     return format_inline_code(display_path, escape_table_pipe=escape_table_pipe)
 
 
-def format_changes_cell(section: FileDiffSection) -> str:
+def format_changes_cell(
+    section: FileDiffSection,
+    eol_change: Optional[EolChange] = None,
+) -> str:
     """
     生成摘要表中单文件的变更量列文案。
 
     :param section: 单文件审阅节
+    :param eol_change: 可选的行尾格式变化信息
     :returns: 变更统计单元格文本
     """
     if section.is_binary:
         return "Binary"
+
+    eol_label = f"`{eol_change.before}` -> `{eol_change.after}`" if eol_change is not None else ""
     if not section.diff_lines:
-        if section.old_mode and section.new_mode and section.old_mode != section.new_mode:
+        has_mode_change = bool(section.old_mode and section.new_mode and section.old_mode != section.new_mode)
+        if has_mode_change and eol_label:
+            return f"`{section.old_mode}` -> `{section.new_mode}`, {eol_label}"
+        if has_mode_change:
             return f"`{section.old_mode}` -> `{section.new_mode}`"
+        if eol_label:
+            return eol_label
         return "`+0` / `-0`"
-    return f"`+{section.additions}` / `-{section.deletions}`"
+
+    base = f"`+{section.additions}` / `-{section.deletions}`"
+    if eol_label:
+        return f"{base}, {eol_label}"
+    return base
 
 
 def choose_code_fence(lines: Tuple[str, ...]) -> str:
@@ -489,23 +405,41 @@ def describe_non_hunk_change(section: FileDiffSection) -> str:
     return ""
 
 
-def render_markdown_review(patch: bytes, title: str = "") -> Tuple[str, dict]:
+def render_markdown_review(
+    patch: bytes,
+    title: str = "",
+    *,
+    eol_changes: Sequence[EolChange] = (),
+) -> Tuple[str, dict]:
     """
     将 Git 补丁字节流渲染为符合 GFM 与 markdownlint 规范的审阅 Markdown 及统计摘要。
 
     :param patch: review_patch.create_patch 生成的补丁字节流
     :param title: 可选审阅标题（省略时使用 "Diff Review"）
+    :param eol_changes: 可选的行尾格式变化列表，用于在摘要表和文件节中标示行尾转换
     :returns: (完整 Markdown 文本, 包含 files / additions / deletions 的统计字典)
     """
     sections = parse_patch(patch)
+    eol_by_pair: Dict[Tuple[str, str], EolChange] = {
+        (change.prev_path, change.path): change
+        for change in eol_changes
+    }
+    matched_eol_count = sum(
+        1 for section in sections if (section.old_path, section.new_path) in eol_by_pair
+    )
     total_additions = sum(section.additions for section in sections)
     total_deletions = sum(section.deletions for section in sections)
     heading = " ".join(title.split()) or "Diff Review"
 
     # 输出文档一级标题、变更总览与文件摘要表。
+    summary_detail = f"`+{total_additions}` / `-{total_deletions}`"
+    if matched_eol_count > 0:
+        file_unit = "file" if matched_eol_count == 1 else "files"
+        summary_detail = f"{summary_detail}; line endings changed in {matched_eol_count} {file_unit}"
+
     blocks: List[str] = [
         f"# {heading}",
-        f"- **Changed files**: {len(sections)} (`+{total_additions}` / `-{total_deletions}`)",
+        f"- **Changed files**: {len(sections)} ({summary_detail})",
         "## Summary",
     ]
     table_lines = [
@@ -513,13 +447,15 @@ def render_markdown_review(patch: bytes, title: str = "") -> Tuple[str, dict]:
         "| --- | --- | --- |",
     ]
     for section in sections:
+        eol_change = eol_by_pair.get((section.old_path, section.new_path))
         path_cell = format_section_path(section, escape_table_pipe=True)
-        changes_cell = format_changes_cell(section)
+        changes_cell = format_changes_cell(section, eol_change)
         table_lines.append(f"| {path_cell} | {section.status} | {changes_cell} |")
     blocks.append("\n".join(table_lines))
 
-    # 逐文件输出二级标题、可选权限变更说明及动态围栏 diff 代码块。
+    # 逐文件输出二级标题、可选权限或行尾说明以及动态围栏 diff 代码块。
     for section in sections:
+        eol_change = eol_by_pair.get((section.old_path, section.new_path))
         section_path = format_section_path(section, escape_table_pipe=False)
         blocks.append(f"## {section_path} ({section.status})")
 
@@ -532,6 +468,15 @@ def render_markdown_review(patch: bytes, title: str = "") -> Tuple[str, dict]:
         )
         if has_mode_change:
             blocks.append(f"File mode changed: `{section.old_mode}` -> `{section.new_mode}`.")
+
+        if eol_change is not None:
+            if not section.diff_lines and not section.is_renamed and not has_mode_change:
+                blocks.append(
+                    f"Line endings changed: `{eol_change.before}` -> `{eol_change.after}` "
+                    "(no text content changes)."
+                )
+            else:
+                blocks.append(f"Line endings changed: `{eol_change.before}` -> `{eol_change.after}`.")
 
         if section.diff_lines:
             fence = choose_code_fence(section.diff_lines)
@@ -551,16 +496,23 @@ def render_markdown_review(patch: bytes, title: str = "") -> Tuple[str, dict]:
     return markdown_text, stats
 
 
-def export_markdown(patch: bytes, destination: Path, title: str = "") -> dict:
+def export_markdown(
+    patch: bytes,
+    destination: Path,
+    title: str = "",
+    *,
+    eol_changes: Sequence[EolChange] = (),
+) -> dict:
     """
     将 Git 补丁转换为 Markdown 审阅文档并独占写入目标路径。
 
     :param patch: 非空 Git 补丁字节流
     :param destination: 目标 Markdown 文件路径（必须尚不存在）
     :param title: 可选审阅标题
-    :returns: 包含 status、markdown 路径及统计数字的字典
+    :param eol_changes: 可选的行尾格式变化列表
+    :returns: 包含 status、markdown 路径、统计数字及可选行尾变化列表的字典
     """
-    markdown_text, stats = render_markdown_review(patch, title=title)
+    markdown_text, stats = render_markdown_review(patch, title=title, eol_changes=eol_changes)
     destination = destination.expanduser().absolute()
     output = destination.open("xb")
     try:
@@ -569,8 +521,11 @@ def export_markdown(patch: bytes, destination: Path, title: str = "") -> dict:
     except OSError:
         destination.unlink(missing_ok=True)
         raise
-    return {
+    result: dict = {
         "status": "generated",
         "markdown": str(destination),
         **stats,
     }
+    if eol_changes:
+        result["eol_changes"] = [change.to_dict() for change in eol_changes]
+    return result

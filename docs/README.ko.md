@@ -87,7 +87,7 @@ Python 스크립트는 Python 3.8 이상 표준 라이브러리만 사용합니�
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | 설치된 Beyond Compare 및 데스크톱 세션. |
 | [VS Code](../references/vscode.md) | `vscode` | 설치된 VS Code 1.96+ 및 데스크톱 세션(Linux에서는 비-Snap 빌드 사용). |
 | [패치 내보내기](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
-| [Markdown diff 내보내기](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. `--title`을 지원하며 파일별 unified diff를 출력합니다. |
+| [Markdown diff 내보내기](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. `--title`과 `--exact-eol`을 지원하며 파일별 unified diff를 출력합니다. |
 
 웹 뷰어의 npm 패키지를 미리 설치하려면 스킬 디렉터리에서 해당 가이드의 `npm ci` 명령을 실행하세요. 실행 시 패키지가 없으면 에이전트가 가이드에 따라 설치한 뒤 다시 시도합니다. 데스크톱 뷰어와 런타임은 시스템에 이미 설치된 항목을 사용합니다. 명령 종료 시 하위 프로세스 트리가 정리되는 실행 환경에서는 Pierre Diffs에 `--no-open`(선택적으로 `--output`)을 전달해 오프라인 HTML만 생성하거나, `difit`·Beyond Compare·VS Code에 `--wait`를 지정해 호스트 백그라운드 작업으로 유지하거나, Markdown diff 또는 패치를 직접 내보내세요.
 
@@ -110,6 +110,7 @@ HTML을 공유하기 전에 포함된 내용을 확인하세요.
 - 기본적으로 압축 후 크기가 작은 변경 파일부터 전체 내용을 포함합니다(전체 파일 추가 한도 1 MiB, 보고서 총 예산 4 MiB). 차이와 기본 컨텍스트만 포함하려면 `--diff-only`, 모든 변경된 텍스트 파일의 전체 내용을 포함하려면 `--include-full-files`를 사용합니다.
 - 브라우저를 열지 않고 오프라인 HTML만 생성하려면 `--no-open`을, 두 스냅샷 바깥의 새 파일로 저장하려면 `--output "review.html"`을 전달하세요.
 - `--original-path`를 전달하면 원본 절대 경로 복사 기능이 활성화되며 해당 로컬 경로가 HTML에 기록됩니다.
+- 파일에 CRLF와 LF 줄 바꿈 변화가 있으면 Pierre Diffs, difit 및 Markdown 내보내기는 기본적으로 줄 바꿈만의 노이즈를 접고 파일 헤더 배지, 사이드바 통계, JSON 출력(`eol_changes`)에 줄 바꿈 전환을 표시합니다. Pierre Diffs 표시 설정의 **줄 바꿈 차이 무시** 스위치나 CLI의 `--exact-eol`로 바이트 단위 줄 바꿈 차이로 전환할 수 있으며, `--patch-file`은 항상 바이트 단위의 정확한 패치를 출력합니다.
 - 모든 조작법과 용량 제한은 [Pierre Diffs 가이드](../references/pierre-diffs.md)를 참고하세요.
 
 표준 Git 패치나 파일별 Markdown diff가 필요하면 두 스냅샷 바깥의 새 파일로 내보내세요.
@@ -119,7 +120,7 @@ python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After pat
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-스크립트는 출력 파일 경로를 JSON으로 반환합니다(Markdown 내보내기 시 변경 파일 수와 추가·삭제 줄 수도 함께 반환). 전체 에이전트 워크플로는 [SKILL.md](../SKILL.md)를 참고하세요.
+스크립트는 출력 파일 경로, 변경 파일 수, 추가·삭제 줄 수를 JSON으로 반환합니다(줄 바꿈 변화가 있으면 `eol_changes`도 함께 반환). 전체 에이전트 워크플로는 [SKILL.md](../SKILL.md)를 참고하세요.
 
 ## 저장소 구조
 

@@ -87,7 +87,7 @@ Os scripts Python exigem apenas Python 3.8 ou posterior com a biblioteca padrão
 | [Beyond Compare](../references/beyond-compare.md) | `beyond-compare` | Beyond Compare instalado e sessão desktop. |
 | [VS Code](../references/vscode.md) | `vscode` | VS Code 1.96+ instalado e sessão desktop (use uma versão não Snap no Linux). |
 | [Exportar patch](../SKILL.md#export-a-patch-without-a-viewer) | `--patch-file` | Git. |
-| [Exportar diff em Markdown](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. Suporta `--title` e gera um diff unificado por arquivo. |
+| [Exportar diff em Markdown](../SKILL.md#export-a-markdown-diff-without-a-viewer) | `--markdown-file` | Git. Suporta `--title` e `--exact-eol`, e gera um diff unificado por arquivo. |
 
 Para pré-instalar os pacotes npm de um visualizador web, execute o comando `npm ci` do respectivo guia no diretório da skill. Se faltarem pacotes durante o uso, o agente segue o guia e tenta novamente. Aplicativos desktop e runtimes são usados a partir das instalações já existentes no sistema. Em ambientes que encerram processos filhos ao terminar um comando, passe `--no-open` (e opcionalmente `--output`) ao Pierre Diffs para gerar apenas o HTML offline, use `--wait` com `difit`, Beyond Compare ou VS Code em uma tarefa em segundo plano do host, ou exporte diretamente como diff em Markdown ou patch Git.
 
@@ -110,6 +110,7 @@ Antes de compartilhar o arquivo HTML, confira o que ele contém:
 - Por padrão, o relatório incorpora cópias completas dos menores arquivos alterados (até 1 MiB de contexto completo dentro de um limite total de 4 MiB). Use `--diff-only` para manter apenas o diff e o contexto padrão, ou `--include-full-files` para incorporar todos os arquivos de texto alterados.
 - Use `--no-open` para gerar o HTML offline sem abrir o navegador e `--output "review.html"` para gravar em um novo arquivo fora dos dois snapshots.
 - Passar `--original-path` ativa a cópia dos caminhos absolutos originais, gravando esse caminho local no HTML.
+- Quando há mudanças de fim de linha entre CRLF e LF, Pierre Diffs, difit e a exportação em Markdown recolhem por padrão o ruído exclusivo de finais de linha e destacam cada transição nos selos de cabeçalho, nas estatísticas laterais e na saída JSON (`eol_changes`). Use o botão **Ignorar finais de linha** nas configurações do Pierre Diffs ou passe `--exact-eol` na CLI para ver diferenças exatas byte a byte; `--patch-file` gera sempre um patch Git exato byte a byte.
 - Consulte o [guia do Pierre Diffs](../references/pierre-diffs.md) para todos os controles e limites.
 
 Para exportar um patch Git padrão ou um diff em Markdown por arquivo, grave-o em um novo arquivo fora dos dois snapshots:
@@ -119,7 +120,7 @@ python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After pat
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "review.md" --title "Review"
 ```
 
-O script retorna o caminho do arquivo em JSON (além da contagem de arquivos, adições e remoções na exportação Markdown). Veja [SKILL.md](../SKILL.md) para o fluxo completo do agente.
+O script retorna em JSON o caminho do arquivo, a contagem de arquivos alterados e de adições e remoções (além de `eol_changes` quando houver mudança de finais de linha). Veja [SKILL.md](../SKILL.md) para o fluxo completo do agente.
 
 ## Estrutura do repositório
 
