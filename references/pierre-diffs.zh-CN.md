@@ -12,7 +12,7 @@ npm ci --ignore-scripts --prefix assets/pierre-diffs
 python -B scripts/open_review.py "<Before 路径>" "<After 路径>" --viewer pierre-diffs --language zh-CN
 ```
 
-需要仅生成离线 HTML 而不拉起浏览器时，传入 `--no-open`（直接返回 `generated`）。需要写入指定新文件时，传入 `--output "<输出路径>/review.html"`（目标须位于两份快照之外，且不覆盖已有文件）。
+需要仅生成离线 HTML 而不拉起浏览器时，传入 `--no-open`（直接返回 `generated`）。需要写入指定文件时，传入 `--output "<输出路径>/review.html"`（目标须位于两份快照之外，默认不覆盖已有文件；如需替换已有普通文件，同时传入 `--overwrite`）。
 
 `--language` 支持 10 种语言：`en`（默认）、`zh-CN`、`zh-TW`、`ja`、`ko`、`es`、`fr`、`de`、`pt`、`ru`，并自动识别 `zh`、`zh-HK`、`zh-Hant`、`ja-JP`、`pt-BR` 等常见缩写和地区标签。技能调用时按当前对话语言选择。可以在齿轮菜单中随时切换界面语言。
 
@@ -43,7 +43,7 @@ HCL、Terraform 等语法的[第三方许可声明和 MPL 语法源码](../asset
 
 在单次命令结束后会回收子进程树的执行环境（如启用 `KILL_ON_JOB_CLOSE` 的 Windows Job Object，或按命令清理进程组、cgroup 的沙箱）中，只要桌面浏览器可用，仍可直接运行 `pierre-diffs` 打开报告，并在回复中一并附上脚本返回的 `report` 路径。冷启动浏览器或 URL 交接较慢时，返回 `launched` 并不保证标签页已保留，因此不要仅凭退出码 `0` 断言浏览器已打开，也不要因为 `pierre-diffs` 不支持 `--wait` 而跳过网页查看器直接改用桌面查看器。仅在无可用浏览器、不希望自动打开浏览器或只需生成分享文件时传入 `--no-open`。
 
-提案变更后，用同一对快照路径重新生成报告，并打开新的 HTML 文件。旧报告仍会显示生成时的补丁。
+提案变更后，用同一对快照路径重新生成新报告，或传入 `--output` 与 `--overwrite` 更新指定 HTML 文件，并在浏览器中打开或刷新查看。旧报告仍会显示生成时的补丁。
 
 工具栏图标来自 Pierre Icons 0.9.0。菜单样式和配色规则改编自 [DiffsHub 开源实现](https://github.com/pierrecomputer/pierre/tree/e03a4b80b5df6fcb3b7666809d7840bd40e6083a/apps/diffshub)。保留 [Apache 2.0 许可](../assets/pierre-diffs/LICENSE-pierre.txt)。存在随附的 Geist 1.9.2 `.woff2` 字体文件时，报告会将其内嵌（见 [OFL 字体许可](../assets/pierre-diffs/LICENSE-geist.txt)），缺失时回退到系统字体。代码优先使用系统本地的 Berkeley Mono，其次使用 Geist Mono 或系统等宽字体。
 

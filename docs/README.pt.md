@@ -108,12 +108,12 @@ Para revisão offline ou no celular, peça um relatório HTML do Pierre Diffs:
 Antes de compartilhar o arquivo HTML, confira o que ele contém:
 
 - Por padrão, o relatório incorpora cópias completas dos menores arquivos alterados (até 1 MiB de contexto completo dentro de um limite total de 4 MiB). Use `--diff-only` para manter apenas o diff e o contexto padrão, ou `--include-full-files` para incorporar todos os arquivos de texto alterados.
-- Use `--no-open` para gerar o HTML offline sem abrir o navegador e `--output "review.html"` para gravar em um novo arquivo fora dos dois snapshots.
+- Use `--no-open` para gerar o HTML offline sem abrir o navegador e `--output "review.html"` para gravar em um arquivo específico fora dos dois snapshots (não sobrescreve arquivos existentes por padrão; adicione `--overwrite` para substituir um arquivo comum existente).
 - Passar `--original-path` ativa a cópia dos caminhos absolutos originais, gravando esse caminho local no HTML.
 - Quando há mudanças de fim de linha entre CRLF e LF, Pierre Diffs, difit e a exportação em Markdown recolhem por padrão o ruído exclusivo de finais de linha e destacam cada transição nos selos de cabeçalho, nas estatísticas laterais e na saída JSON (`eol_changes`). Use o botão **Ignorar finais de linha** nas configurações do Pierre Diffs ou passe `--exact-eol` na CLI para ver diferenças exatas byte a byte; `--patch-file` gera sempre um patch Git exato byte a byte.
 - Consulte o [guia do Pierre Diffs](../references/pierre-diffs.md) para todos os controles e limites.
 
-Para exportar um patch Git padrão ou um diff em Markdown por arquivo, grave-o em um novo arquivo fora dos dois snapshots:
+Para exportar um patch Git padrão ou um diff em Markdown por arquivo, grave-o em um arquivo fora dos dois snapshots (não sobrescreve arquivos existentes por padrão; adicione `--overwrite` para substituir um arquivo comum existente):
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # Instruções da skill para o agente
 ├── README.md                   # Documentação em inglês
 ├── docs/                       # READMEs traduzidos (9 idiomas)
-├── references/                 # Guias por visualizador (EN + zh-CN)
+├── references/                 # Guias por visualizador (EN, zh-CN) e referência de argumentos e modos
 ├── scripts/                    # Scripts Python 3.8+ de inicialização, snapshots, patches e exportação Markdown
 ├── tests/                      # Suíte de testes automatizados de Python, documentação e Pierre Diffs
 └── assets/

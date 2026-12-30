@@ -12,6 +12,7 @@ from typing import Sequence
 import webbrowser
 
 from review_node import resolve_node
+import review_output
 from review_patch import EolChange
 
 
@@ -43,6 +44,7 @@ def open_comparison(
     limit_full_files: bool = False,
     open_browser: bool = True,
     output_path: Path | None = None,
+    overwrite: bool = False,
     eol_changes: Sequence[EolChange] = (),
     alternate_patch: bytes | None = None,
     initial_ignore_eol: bool = True,
@@ -52,7 +54,7 @@ def open_comparison(
 
     original_path 是原项目位置；full_patch 提供可选的完整上下文；
     limit_full_files 为真时按报告字节数选择要嵌入的文件；
-    open_browser 为假时仅生成报告不启动浏览器；output_path 指定独占写入目标；
+    open_browser 为假时仅生成报告不启动浏览器；output_path 指定报告写入目标，overwrite 为真时允许原子替换已有普通文件；
     eol_changes 与 alternate_patch 提供行尾徽标及前端行尾差异切换数据。
     """
 
@@ -106,17 +108,16 @@ def open_comparison(
 
     # 浏览器关闭后报告仍可重新打开，因此保留文件并返回其位置；写入失败时清理残留文件。
     if output_path is not None:
-        path = output_path.expanduser().absolute()
-        report = path.open("xb")
+        path = review_output.write_output_file(output_path, result.stdout, overwrite=overwrite)
     else:
         report = tempfile.NamedTemporaryFile(prefix="diff-review-", suffix=".html", delete=False)
         path = Path(report.name)
-    try:
-        with report:
-            report.write(result.stdout)
-    except OSError:
-        path.unlink(missing_ok=True)
-        raise
+        try:
+            with report:
+                report.write(result.stdout)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
 
     # 显式跳过浏览器启动时直接返回已生成的离线报告路径。
     if not open_browser:

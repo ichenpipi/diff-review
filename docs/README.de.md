@@ -108,12 +108,12 @@ Fordere für Offline- oder Mobil-Reviews einen Pierre-Diffs-HTML-Bericht an:
 Prüfe vor dem Weitergeben, was in der HTML-Datei enthalten ist:
 
 - Standardmäßig bettet der Bericht die kleinsten geänderten Dateien vollständig ein (bis zu 1 MiB Volltext-Kontext innerhalb eines Gesamtbudgets von 4 MiB). Mit `--diff-only` bleiben nur der Diff und der übliche Kontext enthalten; `--include-full-files` bettet alle geänderten Textdateien vollständig ein.
-- Mit `--no-open` wird die Offline-HTML-Datei ohne Browserstart erzeugt; mit `--output "review.html"` wird sie in eine neue Datei außerhalb beider Snapshots geschrieben.
+- Mit `--no-open` wird die Offline-HTML-Datei ohne Browserstart erzeugt; mit `--output "review.html"` wird sie in eine bestimmte Datei außerhalb beider Snapshots geschrieben (überschreibt standardmäßig keine vorhandene Datei; mit `--overwrite` lässt sich eine vorhandene reguläre Datei ersetzen).
 - `--original-path` aktiviert das Kopieren der ursprünglichen absoluten Pfade und schreibt diesen lokalen Pfad in die HTML-Datei.
 - Bei Zeilenendwechseln zwischen CRLF und LF blenden Pierre Diffs, difit und Markdown-Exporte reines Zeilenend-Rauschen standardmäßig aus und kennzeichnen jeden Wechsel in den Datei-Badges, der Seitenleisten-Statistik und der JSON-Ausgabe (`eol_changes`). Über den Schalter **Zeilenenden ignorieren** in den Pierre-Diffs-Einstellungen oder per `--exact-eol` in der CLI lassen sich bytegenaue Zeilenend-Diffs anzeigen; `--patch-file` schreibt stets einen bytegenauen Git-Patch.
 - Alle Bedienelemente und Größenlimits beschreibt der [Pierre Diffs-Guide](../references/pierre-diffs.md).
 
-Um stattdessen einen Standard-Git-Patch oder einen dateiweisen Markdown-Diff zu exportieren, schreibe ihn in eine neue Datei außerhalb beider Snapshots:
+Um stattdessen einen Standard-Git-Patch oder einen dateiweisen Markdown-Diff zu exportieren, schreibe ihn in eine Datei außerhalb beider Snapshots (überschreibt standardmäßig keine vorhandene Datei; mit `--overwrite` lässt sich eine vorhandene reguläre Datei ersetzen):
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # Agent-Skill-Anweisungen
 ├── README.md                   # Englische Dokumentation
 ├── docs/                       # Übersetzte READMEs (9 Sprachen)
-├── references/                 # Viewer-Guides (EN + zh-CN)
+├── references/                 # Viewer-Guides (EN, zh-CN) sowie Argument- und Modusreferenz
 ├── scripts/                    # Python 3.8+ Start-, Snapshot-, Patch- und Markdown-Export-Skripte
 ├── tests/                      # Automatisierte Python-, Dokumentations- und Pierre-Diffs-Tests
 └── assets/

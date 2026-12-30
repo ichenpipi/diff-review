@@ -108,12 +108,12 @@ Python 脚本仅使用 Python 3.8 及以上版本的标准库，无需安装第�
 分享 HTML 前，先核对报告里包含的内容：
 
 - 默认从打包后体积最小的文件开始附带全文（全文增量上限 1 MiB，报告总预算 4 MiB）。加 `--diff-only` 可只保留差异及常规上下文，加 `--include-full-files` 可附带所有变更文本文件的全文。
-- 传入 `--no-open` 可仅生成离线 HTML 而不打开浏览器；传入 `--output "review.html"` 可写入两份快照之外的新文件。
+- 传入 `--no-open` 可仅生成离线 HTML 而不打开浏览器；传入 `--output "review.html"` 可写入两份快照之外的指定文件（默认不覆盖已有文件，传入 `--overwrite` 可替换已有普通文件）。
 - 传入 `--original-path` 会启用复制原项目绝对路径功能，同时也会把该本机路径写入 HTML。
 - 文件存在 CRLF 与 LF 行尾变化时，Pierre Diffs、difit 与 Markdown 导出默认折叠行尾噪音，并在文件头徽标、侧栏统计与 JSON 输出（`eol_changes`）中标明行尾转换；Pierre Diffs 显示设置提供“忽略行尾差异”开关可切回逐字节差异，命令行也可传入 `--exact-eol`；`--patch-file` 始终输出逐字节精确补丁。
 - 完整交互功能和体积限制见 [Pierre Diffs 指南](../references/pierre-diffs.zh-CN.md)。
 
-如需导出标准 Git 补丁或按文件分节的 Markdown 差异，将其写入两份快照之外的新文件：
+如需导出标准 Git 补丁或按文件分节的 Markdown 差异，可写入两份快照之外的文件（默认不覆盖已有文件，传入 `--overwrite` 可替换已有普通文件）：
 
 ```sh
 python -B "<技能目录>/scripts/open_review.py" "<Before 路径>" "<After 路径>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # Agent 技能主指令
 ├── README.md                   # 英文主文档
 ├── docs/                       # 多语言 README（9 种语言）
-├── references/                 # 各查看器使用指南（英文 + 简体中文）
+├── references/                 # 各查看器使用指南（英文、简体中文）及参数与模式参考
 ├── scripts/                    # Python 3.8+ 启动、快照检查、补丁与 Markdown 导出脚本
 ├── tests/                      # Python、文档链接与 Pierre Diffs 自动化测试
 └── assets/

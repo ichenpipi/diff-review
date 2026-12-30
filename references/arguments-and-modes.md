@@ -13,7 +13,8 @@ This reference supplements [SKILL.md](../SKILL.md) with the complete CLI argumen
 | `--include-full-files` | Embed all changed text files in the Pierre Diffs report, bypassing the default full-file size budget. |
 | `--diff-only` | Include the diff and its usual context in Pierre Diffs. |
 | `--no-open` | Generate the Pierre Diffs offline HTML report without launching a browser (`status: "generated"`). |
-| `--output "<output path>"` | Write the Pierre Diffs offline HTML report to a specific new file outside both snapshots. |
+| `--output "<output path>"` | Write the Pierre Diffs offline HTML report to a specific file outside both snapshots. Fails if the target already exists unless `--overwrite` is passed. |
+| `--overwrite` | Allow replacing an existing regular file at `--output`, `--patch-file`, or `--markdown-file` via atomic replacement in the same directory. Refuses symlinks, directories, and paths inside either snapshot, and leaves existing files untouched on `no-changes`. |
 | `--wait` | Keep `difit`, `beyond-compare`, or `vscode` running in the foreground after flushing the launch JSON until the review finishes. Not supported with `pierre-diffs`. |
 | `--exact-eol` | Keep byte-exact CRLF/LF line-ending differences in diff hunks for `pierre-diffs` (starts with the **Ignore line endings** toggle off), `difit`, or `--markdown-file`. Not supported with `--patch-file` (always byte-exact) or desktop viewers. |
 
@@ -40,7 +41,7 @@ This reference supplements [SKILL.md](../SKILL.md) with the complete CLI argumen
 ### Git patch export (`--patch-file`)
 
 - Use when a patch is the intended output or the environment cannot provide a usable viewer or HTML report.
-- Choose a new file outside both snapshots that the user can access.
+- Choose an accessible file outside both snapshots (fails if the target already exists unless `--overwrite` is passed).
 - The script always writes a byte-exact Git patch and returns `generated`, the patch path, `files`, `additions`, `deletions` (plus `eol_changes` when line endings changed), or `no-changes` when the snapshots match.
 - For binary files, the patch records a change marker.
 - If the host supports file attachments, attach the patch; otherwise share its accessible path. If Git is missing, explain why patch export is unavailable and provide the snapshot paths.
@@ -48,7 +49,7 @@ This reference supplements [SKILL.md](../SKILL.md) with the complete CLI argumen
 ### Markdown diff export (`--markdown-file`)
 
 - Use when the client renders Markdown natively (such as an IDE preview or Markdown artifact) or cannot open an interactive viewer.
-- Choose a new file outside both snapshots. The script returns `generated`, the `markdown` path, and `files`, `additions`, and `deletions` counts (plus `eol_changes` when present), or `no-changes` when the snapshots match.
+- Choose a file outside both snapshots (fails if the target already exists unless `--overwrite` is passed). The script returns `generated`, the `markdown` path, and `files`, `additions`, and `deletions` counts (plus `eol_changes` when present), or `no-changes` when the snapshots match.
 - Each file appears in a summary table and its own section with a clean unified `diff` code block. Dynamic backtick fences prevent conflicts with Markdown diffs.
 - Binary changes, empty additions or deletions, pure renames, file mode changes, and line-ending changes are noted clearly without empty code blocks.
 - CRLF/LF noise is collapsed by default while keeping line-ending transitions visible; pass `--exact-eol` to preserve raw line-ending hunks.

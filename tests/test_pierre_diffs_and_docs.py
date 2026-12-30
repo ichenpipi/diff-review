@@ -326,6 +326,34 @@ class PierreDiffsAndExtensionTestCase(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(overwrite.returncode, 2)
+            self.assertIn("--overwrite", overwrite.stderr)
+
+            # 传入 --overwrite 后可替换已有离线 HTML 报告并写入新标题与内容。
+            after_v2 = root / "after_v2.txt"
+            after_v2.write_bytes(b"updated-world\n")
+            replaced = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(before),
+                    str(after_v2),
+                    "--no-open",
+                    "--output",
+                    str(cli_html),
+                    "--title",
+                    "Updated HTML",
+                    "--overwrite",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(replaced.returncode, 0, replaced.stderr)
+            self.assertIn('"status": "generated"', replaced.stdout)
+            replaced_html = cli_html.read_text(encoding="utf-8")
+            self.assertIn("Diff Review - Updated HTML", replaced_html)
+            self.assertIn("updated-world", replaced_html)
 
             same_file = root / "same.txt"
             same_file.write_bytes(b"hello\n")
@@ -348,6 +376,29 @@ class PierreDiffsAndExtensionTestCase(unittest.TestCase):
             self.assertEqual(same_proc.returncode, 0, same_proc.stderr)
             self.assertIn('"status": "no-changes"', same_proc.stdout)
             self.assertFalse(no_change_html.exists())
+
+            # no-changes 场景即便传入 --overwrite 也不改动已有 HTML 文件。
+            existing_html = root / "keep-existing.html"
+            existing_html.write_text("<!-- keep me -->\n", encoding="utf-8")
+            same_overwrite_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(SCRIPTS_DIR / "open_review.py"),
+                    str(before),
+                    str(same_file),
+                    "--no-open",
+                    "--output",
+                    str(existing_html),
+                    "--overwrite",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(same_overwrite_proc.returncode, 0, same_overwrite_proc.stderr)
+            self.assertIn('"status": "no-changes"', same_overwrite_proc.stdout)
+            self.assertEqual(existing_html.read_text(encoding="utf-8"), "<!-- keep me -->\n")
 
     def test_pierre_diffs_windows_browser_handoff_wait(self) -> None:
         """

@@ -108,12 +108,12 @@ Pour une revue hors ligne ou sur mobile, demandez un rapport HTML Pierre Diffs :
 Avant de partager le fichier HTML, vérifiez ce qu’il contient :
 
 - Par défaut, le rapport intègre le contenu complet des plus petits fichiers modifiés (jusqu’à 1 Mio de contexte complet dans un budget total de 4 Mio). Passez `--diff-only` pour ne garder que le diff et son contexte habituel, ou `--include-full-files` pour embarquer tous les fichiers texte modifiés.
-- Passez `--no-open` pour générer uniquement le HTML hors ligne sans ouvrir le navigateur, et `--output "review.html"` pour l’écrire dans un nouveau fichier en dehors des deux instantanés.
+- Passez `--no-open` pour générer uniquement le HTML hors ligne sans ouvrir le navigateur, et `--output "review.html"` pour l’écrire dans un fichier précis en dehors des deux instantanés (n’écrase pas un fichier existant par défaut ; ajoutez `--overwrite` pour remplacer un fichier ordinaire existant).
 - L’option `--original-path` active la copie des chemins absolus d’origine, ce qui écrit ce chemin local dans le fichier HTML.
 - Lorsque des fichiers changent entre CRLF et LF, Pierre Diffs, difit et l’export Markdown masquent par défaut le bruit lié aux fins de ligne tout en signalant chaque changement dans les badges d’en-tête, les statistiques latérales et la sortie JSON (`eol_changes`). Utilisez l’interrupteur **Ignorer les fins de ligne** dans les paramètres de Pierre Diffs ou passez `--exact-eol` en ligne de commande pour afficher les différences exactes octet par octet ; `--patch-file` produit toujours un patch Git exact octet par octet.
 - Consultez le [guide Pierre Diffs](../references/pierre-diffs.md) pour tous les contrôles et limites.
 
-Pour exporter un patch Git standard ou un diff Markdown par fichier, écrivez-le dans un nouveau fichier en dehors des deux instantanés :
+Pour exporter un patch Git standard ou un diff Markdown par fichier, écrivez-le dans un fichier en dehors des deux instantanés (n’écrase pas un fichier existant par défaut ; ajoutez `--overwrite` pour remplacer un fichier ordinaire existant) :
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # Instructions de la skill pour l’agent
 ├── README.md                   # Documentation anglaise
 ├── docs/                       # READMEs traduits (9 langues)
-├── references/                 # Guides par visionneuse (EN + zh-CN)
+├── references/                 # Guides par visionneuse (EN, zh-CN) et référence des arguments et modes
 ├── scripts/                    # Scripts Python 3.8+ de lancement, d’instantanés, de patch et d’export Markdown
 ├── tests/                      # Suite de tests Python, documentation et Pierre Diffs
 └── assets/

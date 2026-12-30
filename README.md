@@ -108,12 +108,12 @@ For offline or mobile review, ask for a Pierre Diffs HTML report:
 Before sharing the HTML file, check what it includes:
 
 - By default, the report embeds full copies of the smallest changed files (up to 1 MiB of full-file context within a 4 MiB total budget). Pass `--diff-only` to include only the diff and its usual context, or `--include-full-files` to embed all changed text files.
-- Pass `--no-open` to generate the offline HTML without launching a browser, and `--output "review.html"` to write it to a new file outside both snapshots.
+- Pass `--no-open` to generate the offline HTML without launching a browser, and `--output "review.html"` to write it to a specific file outside both snapshots (refuses to overwrite an existing file by default; add `--overwrite` to replace an existing regular file).
 - Passing `--original-path` enables copying original absolute paths, which writes that local path into the HTML file.
 - When files change between CRLF and LF line endings, Pierre Diffs, difit, and Markdown exports collapse line-ending-only noise by default while reporting each transition in file-header badges, sidebar stats, and JSON output (`eol_changes`). Use the **Ignore line endings** toggle in Pierre Diffs settings or pass `--exact-eol` on the CLI to inspect byte-exact line-ending hunks; `--patch-file` always writes a byte-exact Git patch.
 - See the [Pierre Diffs guide](references/pierre-diffs.md) for all controls and full-file limits.
 
-To export a standard Git patch or a per-file Markdown diff instead, write it to a new file outside both snapshots:
+To export a standard Git patch or a per-file Markdown diff instead, write it to a file outside both snapshots (refuses to overwrite an existing file by default; add `--overwrite` to replace an existing regular file):
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # Agent skill instructions
 ├── README.md                   # English documentation
 ├── docs/                       # Localized READMEs (9 languages)
-├── references/                 # Viewer-specific guides (EN + zh-CN)
+├── references/                 # Viewer guides (EN, zh-CN) and CLI arguments/modes reference
 ├── scripts/                    # Python 3.8+ launcher, snapshot, patch, and Markdown scripts
 ├── tests/                      # Automated Python, docs, and Pierre Diffs test suite
 └── assets/

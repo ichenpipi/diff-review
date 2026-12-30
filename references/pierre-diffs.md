@@ -12,7 +12,7 @@ npm ci --ignore-scripts --prefix assets/pierre-diffs
 python -B scripts/open_review.py "<Before path>" "<After path>" --viewer pierre-diffs --language en
 ```
 
-Pass `--no-open` to generate the offline HTML report without launching a browser (returns `generated` directly). Pass `--output "<output path>/review.html"` to write to a specific new file outside both snapshots without overwriting an existing file.
+Pass `--no-open` to generate the offline HTML report without launching a browser (returns `generated` directly). Pass `--output "<output path>/review.html"` to write to a specific file outside both snapshots (refuses to overwrite an existing file by default; pair with `--overwrite` to replace an existing regular file).
 
 Use `--language` to set the initial UI language. Supported values are `en` (default), `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, and `ru`. Regional tags and common aliases (`zh`, `zh-HK`, `zh-Hant`, `ja-JP`, `pt-BR`, etc.) normalize automatically. Choose the language that matches the conversation. You can switch languages at any time in the settings menu.
 
@@ -43,7 +43,7 @@ Verify the changes, including whitespace and both spellings of renamed files, an
 
 In execution environments that terminate child processes when a command exits (such as a Windows Job Object with `KILL_ON_JOB_CLOSE` or a process-group/cgroup reaper), still run `pierre-diffs` normally when a desktop browser is available, and always include the returned `report` path in your reply. Because a cold-started browser or a slow URL handoff may not survive command exit, a `launched` status or a zero exit code alone does not guarantee that the browser tab stayed open. Do not claim the tab is verified open from exit code `0` alone, and do not skip web viewers for a desktop viewer just because `pierre-diffs` does not support `--wait`. Pass `--no-open` only when no browser is available, launching a browser is unwanted, or you only need a file to share.
 
-When the proposal changes, generate a new report from the same two snapshot paths and open the new HTML file. The old report still shows the patch it was generated with.
+When the proposal changes, either generate a new report from the same two snapshot paths or pass `--output` with `--overwrite` to update a fixed HTML file, then open or reload it in the browser. The old report still shows the patch it was generated with.
 
 The toolbar uses Pierre Icons 0.9.0. Menu styles and color rules are adapted from the [DiffsHub source](https://github.com/pierrecomputer/pierre/tree/e03a4b80b5df6fcb3b7666809d7840bd40e6083a/apps/diffshub) under the [Apache 2.0 license](../assets/pierre-diffs/LICENSE-pierre.txt). When the bundled Geist 1.9.2 `.woff2` fonts are present, the report embeds them under the [SIL Open Font License](../assets/pierre-diffs/LICENSE-geist.txt); otherwise it falls back to system fonts. Code uses local Berkeley Mono when available, then Geist Mono or the system monospace font.
 

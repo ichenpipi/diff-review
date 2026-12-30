@@ -108,12 +108,12 @@ Pierre Diffs 보고서를 생성할 때 `--language <code>`로 초기 언어를 
 HTML을 공유하기 전에 포함된 내용을 확인하세요.
 
 - 기본적으로 압축 후 크기가 작은 변경 파일부터 전체 내용을 포함합니다(전체 파일 추가 한도 1 MiB, 보고서 총 예산 4 MiB). 차이와 기본 컨텍스트만 포함하려면 `--diff-only`, 모든 변경된 텍스트 파일의 전체 내용을 포함하려면 `--include-full-files`를 사용합니다.
-- 브라우저를 열지 않고 오프라인 HTML만 생성하려면 `--no-open`을, 두 스냅샷 바깥의 새 파일로 저장하려면 `--output "review.html"`을 전달하세요.
+- 브라우저를 열지 않고 오프라인 HTML만 생성하려면 `--no-open`을, 두 스냅샷 바깥의 지정 파일로 저장하려면 `--output "review.html"`을 전달하세요(기본적으로 기존 파일을 덮어쓰지 않으며, `--overwrite`를 함께 전달하면 기존 일반 파일을 교체합니다).
 - `--original-path`를 전달하면 원본 절대 경로 복사 기능이 활성화되며 해당 로컬 경로가 HTML에 기록됩니다.
 - 파일에 CRLF와 LF 줄 바꿈 변화가 있으면 Pierre Diffs, difit 및 Markdown 내보내기는 기본적으로 줄 바꿈만의 노이즈를 접고 파일 헤더 배지, 사이드바 통계, JSON 출력(`eol_changes`)에 줄 바꿈 전환을 표시합니다. Pierre Diffs 표시 설정의 **줄 바꿈 차이 무시** 스위치나 CLI의 `--exact-eol`로 바이트 단위 줄 바꿈 차이로 전환할 수 있으며, `--patch-file`은 항상 바이트 단위의 정확한 패치를 출력합니다.
 - 모든 조작법과 용량 제한은 [Pierre Diffs 가이드](../references/pierre-diffs.md)를 참고하세요.
 
-표준 Git 패치나 파일별 Markdown diff가 필요하면 두 스냅샷 바깥의 새 파일로 내보내세요.
+표준 Git 패치나 파일별 Markdown diff가 필요하면 두 스냅샷 바깥의 파일로 내보내세요(기본적으로 기존 파일을 덮어쓰지 않으며, `--overwrite`를 함께 전달하면 기존 일반 파일을 교체합니다).
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # 에이전트 스킬 지침
 ├── README.md                   # 영문 문서
 ├── docs/                       # 다국어 README (9개 언어)
-├── references/                 # 뷰어별 가이드 (EN + zh-CN)
+├── references/                 # 뷰어별 가이드 (EN, zh-CN) 및 인자·모드 참고 문서
 ├── scripts/                    # Python 3.8+ 실행·스냅샷 검증·패치·Markdown 내보내기 스크립트
 ├── tests/                      # Python·문서·Pierre Diffs 자동 테스트
 └── assets/

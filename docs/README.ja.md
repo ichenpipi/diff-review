@@ -108,12 +108,12 @@ Pierre Diffs レポート生成時に `--language <code>` で初期言語を指�
 HTML を共有する前に、含まれる内容を確認してください。
 
 - 既定では、圧縮後サイズの小さい変更ファイルから順に全文を埋め込みます（全文の追加上限 1 MiB、レポート合計予算 4 MiB）。差分と通常のコンテキストのみにする場合は `--diff-only`、すべての変更テキストファイル全文を含める場合は `--include-full-files` を指定します。
-- ブラウザを開かずにオフライン HTML のみ生成する場合は `--no-open`、2 つのスナップショット外の新しいファイルへ書き出す場合は `--output "review.html"` を指定します。
+- ブラウザを開かずにオフライン HTML のみ生成する場合は `--no-open`、2 つのスナップショット外の指定ファイルへ書き出す場合は `--output "review.html"` を指定します（既定では既存ファイルを上書きせず、`--overwrite` を併用すると既存の通常ファイルを置き換えます）。
 - `--original-path` を渡すと元の絶対パスをコピーできるようになりますが、そのローカルパスが HTML 内に書き込まれます。
 - ファイルに CRLF と LF の改行コード変化がある場合、Pierre Diffs・difit・Markdown 出力は既定で改行コードのみのノイズを折りたたみ、ファイル見出しのバッジ、サイドバー統計、JSON 出力（`eol_changes`）で変換内容を示します。Pierre Diffs の表示設定にある「改行コードの差異を無視」スイッチや CLI の `--exact-eol` でバイト単位の改行差分へ切り替えられ、`--patch-file` は常にバイト単位の正確なパッチを出力します。
 - 詳しい操作方法とサイズ上限は [Pierre Diffs ガイド](../references/pierre-diffs.md) を参照してください。
 
-標準の Git パッチやファイル別 Markdown 差分が必要な場合は、2 つのスナップショット外の新しいファイルへ出力します。
+標準の Git パッチやファイル別 Markdown 差分が必要な場合は、2 つのスナップショット外のファイルへ出力します（既定では既存ファイルを上書きせず、`--overwrite` を併用すると既存の通常ファイルを置き換えます）。
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # エージェント向けスキル手順書
 ├── README.md                   # 英語ドキュメント
 ├── docs/                       # 多言語 README（9 言語）
-├── references/                 # ビューア別ガイド（EN + zh-CN）
+├── references/                 # ビューア別ガイド（EN、zh-CN）と引数・モードリファレンス
 ├── scripts/                    # Python 3.8+ 起動・スナップショット検証・パッチ・Markdown 出力スクリプト
 ├── tests/                      # Python・ドキュメント・Pierre Diffs 自動テスト
 └── assets/

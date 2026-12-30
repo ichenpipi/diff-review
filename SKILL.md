@@ -48,7 +48,7 @@ python -B "<skill directory>/scripts/review_after.py" check "<manifest path>"
 
 - Record snapshot paths and the view locator (e.g., report path). On repeat requests for the same review, return to the existing view if open and matching.
 - On revisions, reuse snapshot paths and the confirmed `Before` baseline; update `After` (and file scope if changed) from that baseline.
-- Refresh per the viewer guide and verify paths and diffs; reopen if closed or stale, or switch if the user requests another viewer.
+- Refresh per the viewer guide and verify paths and diffs; reopen if closed or stale (or pass `--overwrite` when refreshing a fixed `--output`, `--patch-file`, or `--markdown-file` path), or switch if the user requests another viewer.
 
 ## Open a comparison
 
@@ -62,7 +62,7 @@ Use the user's viewer choice. Prefer Pierre Diffs for remote or mobile review (s
 
 | Viewer | `--viewer` | Opens in | Optional arguments |
 | --- | --- | --- | --- |
-| [Pierre Diffs](references/pierre-diffs.md) / [简体中文](references/pierre-diffs.zh-CN.md) | `pierre-diffs` | Browser (offline HTML report) | `--title`, `--language`, `--original-path`, `--include-full-files`, `--diff-only`, `--no-open`, `--output`, `--exact-eol` |
+| [Pierre Diffs](references/pierre-diffs.md) / [简体中文](references/pierre-diffs.zh-CN.md) | `pierre-diffs` | Browser (offline HTML report) | `--title`, `--language`, `--original-path`, `--include-full-files`, `--diff-only`, `--no-open`, `--output`, `--overwrite`, `--exact-eol` |
 | [difit](references/difit.md) / [简体中文](references/difit.zh-CN.md) | `difit` | Local server and browser | `--wait`, `--exact-eol` |
 | [Beyond Compare](references/beyond-compare.md) / [简体中文](references/beyond-compare.zh-CN.md) | `beyond-compare` | Desktop application | `--title`, `--executable`, `--wait` |
 | [VS Code](references/vscode.md) / [简体中文](references/vscode.zh-CN.md) | `vscode` | Editor window | `--title`, `--executable`, `--wait` |
@@ -75,7 +75,7 @@ Read [Arguments and modes](references/arguments-and-modes.md) for the full CLI a
 
 ## Export a patch without a viewer
 
-Export a byte-exact Git patch to a new accessible file outside both snapshots:
+Export a byte-exact Git patch to an accessible file outside both snapshots (pass `--overwrite` to replace an existing regular file):
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "<output path>/review.patch"
@@ -85,7 +85,7 @@ Returns `generated`, patch path, counts (plus `eol_changes`), or `no-changes`. A
 
 ## Export a Markdown diff without a viewer
 
-Export a per-file GFM unified diff to a new file outside both snapshots:
+Export a per-file GFM unified diff to a file outside both snapshots (pass `--overwrite` to replace an existing regular file):
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --markdown-file "<output path>/review.md" --title "<review title>"

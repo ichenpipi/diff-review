@@ -37,6 +37,7 @@ import open_vscode  # noqa: E402
 import review_after  # noqa: E402
 import review_markdown  # noqa: E402
 import review_node  # noqa: E402
+import review_output  # noqa: E402
 import review_patch  # noqa: E402
 
 
@@ -981,6 +982,221 @@ class DiffReviewScriptsTestCase(unittest.TestCase):
         self.assertEqual(exact_payload["deletions"], 5)
         self.assertEqual(len(exact_payload["eol_changes"]), 2)
         self.assertIn("Line endings changed: `LF` -> `CRLF`.", exact_md.read_text(encoding="utf-8"))
+
+    def test_overwrite_cli_validation_replacement_guards_and_atomic_rollback(self) -> None:
+        """
+        验证 --overwrite 的参数校验矩阵、默认报错指引、覆盖替换、安全防护、no-changes 保护及原子替换失败回滚。
+        """
+        before = self.workspace / "ow_before"
+        after = self.workspace / "ow_after"
+        before.mkdir()
+        after.mkdir()
+        (before / "item.txt").write_bytes(b"v1\n")
+        (after / "item.txt").write_bytes(b"v2\n")
+
+        # 1) 缺少 --output / --patch-file / --markdown-file 时，--overwrite 必须以退出码 2 被拒绝。
+        invalid_invocations = (
+            [str(before), str(after), "--overwrite"],
+            [str(before), str(after), "--viewer", "pierre-diffs", "--overwrite"],
+            [str(before), str(after), "--viewer", "difit", "--overwrite"],
+            [str(before), str(after), "--viewer", "beyond-compare", "--overwrite"],
+            [str(before), str(after), "--viewer", "vscode", "--overwrite"],
+            [str(before), str(after), "--no-open", "--overwrite"],
+            [str(before), str(after), "--viewer", "beyond-compare", "--output", str(self.workspace / "bad.html"), "--overwrite"],
+        )
+        for cli_args in invalid_invocations:
+            with self.subTest(cli_args=cli_args):
+                proc = self.run_script("open_review.py", *cli_args)
+                self.assertEqual(proc.returncode, 2)
+
+        with self.assertRaisesRegex(ValueError, "--overwrite requires --output"):
+            open_review.open_comparison(None, None, before, after, overwrite=True)
+
+        # 2) 默认不传 --overwrite 时，已存在目标返回附带 --overwrite 指引的错误；传入 --overwrite 时替换成功。
+        patch_target = self.workspace / "out.patch"
+        patch_target.write_bytes(b"stale-patch\n")
+        patch_blocked = self.run_script("open_review.py", str(before), str(after), "--patch-file", str(patch_target))
+        self.assertEqual(patch_blocked.returncode, 2)
+        self.assertIn("--overwrite", patch_blocked.stderr)
+        self.assertEqual(patch_target.read_bytes(), b"stale-patch\n")
+
+        patch_replaced = self.run_script(
+            "open_review.py",
+            str(before),
+            str(after),
+            "--patch-file",
+            str(patch_target),
+            "--overwrite",
+        )
+        self.assertEqual(patch_replaced.returncode, 0, patch_replaced.stderr)
+        self.assertEqual(json.loads(patch_replaced.stdout)["status"], "generated")
+        self.assertIn(b"-v1\n+v2\n", patch_target.read_bytes())
+
+        md_target = self.workspace / "out.md"
+        md_target.write_text("stale-markdown\n", encoding="utf-8")
+        md_blocked = self.run_script("open_review.py", str(before), str(after), "--markdown-file", str(md_target))
+        self.assertEqual(md_blocked.returncode, 2)
+        self.assertIn("--overwrite", md_blocked.stderr)
+        self.assertEqual(md_target.read_text(encoding="utf-8"), "stale-markdown\n")
+
+        md_replaced = self.run_script(
+            "open_review.py",
+            str(before),
+            str(after),
+            "--markdown-file",
+            str(md_target),
+            "--title",
+            "Refreshed",
+            "--overwrite",
+        )
+        self.assertEqual(md_replaced.returncode, 0, md_replaced.stderr)
+        self.assertEqual(json.loads(md_replaced.stdout)["status"], "generated")
+        md_body = md_target.read_text(encoding="utf-8")
+        self.assertTrue(md_body.startswith("# Refreshed\n\n"))
+        self.assertIn("-v1\n+v2\n", md_body)
+
+        # 3) --overwrite 仍拒绝覆盖 Before / After 快照内路径与已有目录。
+        for inside_args in (
+            [str(before), str(after), "--patch-file", str(before / "item.txt"), "--overwrite"],
+            [str(before), str(after), "--markdown-file", str(after / "item.txt"), "--overwrite"],
+            [str(before), str(after), "--viewer", "pierre-diffs", "--no-open", "--output", str(before / "item.txt"), "--overwrite"],
+        ):
+            with self.subTest(inside_args=inside_args):
+                proc = self.run_script("open_review.py", *inside_args)
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("outside both Before and After snapshots", proc.stderr)
+        self.assertEqual((before / "item.txt").read_bytes(), b"v1\n")
+        self.assertEqual((after / "item.txt").read_bytes(), b"v2\n")
+
+        existing_dir = self.workspace / "existing_dir"
+        existing_dir.mkdir()
+        dir_proc = self.run_script(
+            "open_review.py",
+            str(before),
+            str(after),
+            "--patch-file",
+            str(existing_dir),
+            "--overwrite",
+        )
+        self.assertEqual(dir_proc.returncode, 2)
+        self.assertIn("directory", dir_proc.stderr.lower())
+        with self.assertRaises(IsADirectoryError):
+            review_output.write_output_file(existing_dir, b"data", overwrite=True)
+
+        # 4) 拒绝覆盖符号链接（通过确定性桩确保所有平台均可验证，并在系统允许时补充真实符号链接校验）。
+        fake_symlink = self.workspace / "fake-link.patch"
+        fake_symlink.write_bytes(b"original-link-content\n")
+        with patch.object(Path, "is_symlink", return_value=True):
+            with self.assertRaisesRegex(ValueError, "Refusing to overwrite symbolic link"):
+                review_output.write_output_file(fake_symlink, b"new-content\n", overwrite=True)
+        self.assertEqual(fake_symlink.read_bytes(), b"original-link-content\n")
+
+        real_target = self.workspace / "real-target.txt"
+        real_target.write_bytes(b"keep-real-target\n")
+        real_link = self.workspace / "real-link.patch"
+        try:
+            os.symlink(real_target, real_link)
+        except (OSError, NotImplementedError):
+            pass
+        else:
+            symlink_proc = self.run_script(
+                "open_review.py",
+                str(before),
+                str(after),
+                "--patch-file",
+                str(real_link),
+                "--overwrite",
+            )
+            self.assertEqual(symlink_proc.returncode, 2)
+            self.assertIn("symbolic link", symlink_proc.stderr)
+            self.assertEqual(real_target.read_bytes(), b"keep-real-target\n")
+
+        # 5) 快照一致（no-changes）时，即使传入 --overwrite 也必须完整保留目标既有文件。
+        same_dir = self.workspace / "ow_same"
+        shutil.copytree(before, same_dir)
+        keep_patch = self.workspace / "keep.patch"
+        keep_patch.write_bytes(b"do-not-touch-patch\n")
+        keep_md = self.workspace / "keep.md"
+        keep_md.write_text("do-not-touch-md\n", encoding="utf-8")
+
+        no_change_patch = self.run_script(
+            "open_review.py",
+            str(before),
+            str(same_dir),
+            "--patch-file",
+            str(keep_patch),
+            "--overwrite",
+        )
+        self.assertEqual(no_change_patch.returncode, 0, no_change_patch.stderr)
+        self.assertEqual(json.loads(no_change_patch.stdout)["status"], "no-changes")
+        self.assertEqual(keep_patch.read_bytes(), b"do-not-touch-patch\n")
+
+        no_change_md = self.run_script(
+            "open_review.py",
+            str(before),
+            str(same_dir),
+            "--markdown-file",
+            str(keep_md),
+            "--overwrite",
+        )
+        self.assertEqual(no_change_md.returncode, 0, no_change_md.stderr)
+        self.assertEqual(json.loads(no_change_md.stdout)["status"], "no-changes")
+        self.assertEqual(keep_md.read_text(encoding="utf-8"), "do-not-touch-md\n")
+
+        # 6) 原子替换失败时清理同目录临时文件并保持既有目标完好无损。
+        atomic_dir = self.workspace / "atomic_check"
+        atomic_dir.mkdir()
+        atomic_target = atomic_dir / "report.patch"
+        atomic_target.write_bytes(b"original-bytes\n")
+        with patch("review_output.os.replace", side_effect=OSError("simulated replace failure")):
+            with self.assertRaisesRegex(OSError, "simulated replace failure"):
+                review_output.write_output_file(atomic_target, b"replacement-bytes\n", overwrite=True)
+        self.assertEqual(atomic_target.read_bytes(), b"original-bytes\n")
+        self.assertEqual([entry.name for entry in atomic_dir.iterdir()], ["report.patch"])
+
+        # 7) 默认非覆盖模式遇到已有目录或符号链接时不误导提示 --overwrite，覆盖模式拒绝非普通文件并保留 POSIX 权限。
+        with self.assertRaises(IsADirectoryError) as dir_default_ctx:
+            review_output.write_output_file(existing_dir, b"data", overwrite=False)
+        self.assertNotIn("--overwrite", str(dir_default_ctx.exception))
+
+        with patch.object(Path, "is_symlink", return_value=True):
+            with self.assertRaises(FileExistsError) as link_default_ctx:
+                review_output.write_output_file(fake_symlink, b"data", overwrite=False)
+        self.assertIn("symbolic link", str(link_default_ctx.exception))
+        self.assertNotIn("--overwrite", str(link_default_ctx.exception))
+
+        fake_fifo = self.workspace / "fake-fifo.patch"
+        fake_fifo_stat = os.stat_result((stat.S_IFIFO | 0o644, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+        with patch.object(Path, "is_symlink", return_value=False), patch.object(Path, "is_dir", return_value=False), patch.object(Path, "lstat", return_value=fake_fifo_stat):
+            with self.assertRaisesRegex(ValueError, "non-regular file"):
+                review_output.write_output_file(fake_fifo, b"data", overwrite=True)
+
+        if hasattr(os, "mkfifo"):
+            real_fifo = self.workspace / "real-fifo.patch"
+            os.mkfifo(real_fifo)
+            with self.assertRaisesRegex(ValueError, "non-regular file"):
+                review_output.write_output_file(real_fifo, b"data", overwrite=True)
+
+        posix_existing = self.workspace / "posix-existing.patch"
+        posix_existing.write_bytes(b"old\n")
+        existing_stat = os.stat_result((stat.S_IFREG | 0o640, 0, 0, 1, 0, 0, 4, 0, 0, 0))
+        chmod_calls: list[int] = []
+        with patch.object(review_output.os, "name", "posix"), patch.object(Path, "lstat", return_value=existing_stat), patch.object(review_output.os, "chmod", side_effect=lambda _p, mode: chmod_calls.append(mode)):
+            review_output.write_output_file(posix_existing, b"new\n", overwrite=True)
+        self.assertEqual(chmod_calls, [0o640])
+
+        posix_fresh = self.workspace / "posix-fresh.patch"
+        chmod_calls.clear()
+        with patch.object(review_output.os, "name", "posix"), patch.object(review_output.os, "umask", side_effect=[0o027, 0o027]), patch.object(review_output.os, "chmod", side_effect=lambda _p, mode: chmod_calls.append(mode)):
+            review_output.write_output_file(posix_fresh, b"fresh\n", overwrite=True)
+        self.assertEqual(chmod_calls, [0o640])
+
+        if os.name != "nt":
+            real_posix_target = self.workspace / "real-posix-mode.patch"
+            real_posix_target.write_bytes(b"old\n")
+            os.chmod(real_posix_target, 0o640)
+            review_output.write_output_file(real_posix_target, b"updated\n", overwrite=True)
+            self.assertEqual(stat.S_IMODE(real_posix_target.lstat().st_mode), 0o640)
 
 
 if __name__ == "__main__":

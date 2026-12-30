@@ -108,12 +108,12 @@ Para revisar sin conexión o desde un móvil, pide un informe HTML de Pierre Dif
 Antes de compartir el archivo HTML, comprueba qué incluye:
 
 - De forma predeterminada, el informe incrusta copias completas de los archivos modificados más pequeños (hasta 1 MiB de contexto completo dentro de un presupuesto total de 4 MiB). Usa `--diff-only` para incluir solo el diff con su contexto habitual, o `--include-full-files` para incrustar todos los archivos de texto modificados.
-- Usa `--no-open` para generar el HTML sin conexión sin abrir el navegador y `--output "review.html"` para guardarlo en un archivo nuevo fuera de ambas instantáneas.
+- Usa `--no-open` para generar el HTML sin conexión sin abrir el navegador y `--output "review.html"` para guardarlo en un archivo específico fuera de ambas instantáneas (no sobrescribe archivos existentes por defecto; añade `--overwrite` para reemplazar un archivo normal existente).
 - Pasar `--original-path` permite copiar las rutas absolutas originales, lo que escribe esa ruta local dentro del HTML.
 - Cuando hay cambios de fin de línea entre CRLF y LF, Pierre Diffs, difit y la exportación en Markdown ocultan por defecto el ruido exclusivo de finales de línea e indican cada cambio en las insignias de cabecera, las estadísticas laterales y la salida JSON (`eol_changes`). Usa el interruptor **Ignorar finales de línea** en los ajustes de Pierre Diffs o pasa `--exact-eol` en la CLI para ver diferencias exactas byte a byte; `--patch-file` siempre genera un parche Git exacto byte a byte.
 - Consulta la [guía de Pierre Diffs](../references/pierre-diffs.md) para ver todos los controles y límites.
 
-Para exportar un parche estándar de Git o un diff en Markdown por archivo, escríbelo en un archivo nuevo fuera de ambas instantáneas:
+Para exportar un parche estándar de Git o un diff en Markdown por archivo, escríbelo en un archivo fuera de ambas instantáneas (no sobrescribe archivos existentes por defecto; añade `--overwrite` para reemplazar un archivo normal existente):
 
 ```sh
 python -B "<skill directory>/scripts/open_review.py" "<Before path>" "<After path>" --patch-file "review.patch"
@@ -129,7 +129,7 @@ diff-review/
 ├── SKILL.md                    # Instrucciones de la skill para el agente
 ├── README.md                   # Documentación en inglés
 ├── docs/                       # READMEs localizados (9 idiomas)
-├── references/                 # Guías por visor (EN + zh-CN)
+├── references/                 # Guías por visor (EN, zh-CN) y referencia de argumentos y modos
 ├── scripts/                    # Scripts Python 3.8+ de lanzamiento, instantáneas, parches y Markdown
 ├── tests/                      # Pruebas automáticas de Python, documentación y Pierre Diffs
 └── assets/

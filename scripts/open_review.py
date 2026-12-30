@@ -17,6 +17,7 @@ import open_difit
 import open_pierre_diffs
 import open_vscode
 import review_markdown
+import review_output
 import review_patch
 
 
@@ -142,6 +143,7 @@ def open_comparison(
     require_pierre: bool = False,
     open_browser: bool = True,
     output_path: Path | None = None,
+    overwrite: bool = False,
     wait: bool = False,
     exact_eol: bool = False,
     on_launched: Optional[Callable[[dict], None]] = None,
@@ -151,12 +153,14 @@ def open_comparison(
 
     include_full_files 控制 Pierre Diffs 的离线全文（None 按体积自动选择、True 包含全部、False 仅差异）；
     open_browser 为假时仅生成 Pierre Diffs 离线 HTML 不拉起浏览器；
-    output_path 指定 Pierre Diffs 报告目标路径；wait 为真时在前台等待查看器退出；
-    exact_eol 为真时在网页查看器中默认保留逐字节行尾差异。
+    output_path 指定 Pierre Diffs 报告目标路径，overwrite 为真时允许原子替换已有普通文件；
+    wait 为真时在前台等待查看器退出；exact_eol 为真时在网页查看器中默认保留逐字节行尾差异。
     """
     # 规范化语言参数并压平标题，确保非法语言代码尽早暴露且自动选择只考虑支持所需特性的查看器。
     language = normalize_language(language)
     title = " ".join(title.split())
+    if overwrite and output_path is None:
+        raise ValueError("--overwrite requires --output when using a viewer.")
     needs_pierre = (
         require_pierre or
         language != "en" or
@@ -273,6 +277,7 @@ def open_comparison(
             limit_full_files=include_full_files is None,
             open_browser=open_browser,
             output_path=validated_output,
+            overwrite=overwrite,
             eol_changes=eol_changes,
             alternate_patch=alt_patch,
             initial_ignore_eol=not exact_eol,
@@ -306,9 +311,16 @@ def open_comparison(
     return {"viewer": viewer, **result, **patch_meta}
 
 
-def export_patch(before: Path, after: Path, destination: Path) -> dict:
+def export_patch(
+    before: Path,
+    after: Path,
+    destination: Path,
+    *,
+    overwrite: bool = False,
+) -> dict:
     """
-    将两个快照的差异写入新补丁文件。返回补丁路径、统计摘要或无差异状态。
+    将两个快照的差异写入补丁文件。overwrite 为真时允许原子替换已有普通文件。
+    返回补丁路径、统计摘要或无差异状态。
     """
     if shutil.which("git") is None:
         raise FileNotFoundError("Git is required to export a review patch.")
@@ -320,14 +332,8 @@ def export_patch(before: Path, after: Path, destination: Path) -> dict:
 
     analysis = review_patch.analyze_patch(before, after, patch)
 
-    # 独占创建补丁文件，避免覆盖已有的文件。
-    output = destination.open("xb")
-    try:
-        with output:
-            output.write(patch)
-    except OSError:
-        destination.unlink(missing_ok=True)
-        raise
+    # 按 overwrite 策略安全写入补丁文件。
+    destination = review_output.write_output_file(destination, patch, overwrite=overwrite)
 
     result: dict = {
         "status": "generated",
@@ -348,9 +354,11 @@ def export_markdown_file(
     title: str = "",
     *,
     exact_eol: bool = False,
+    overwrite: bool = False,
 ) -> dict:
     """
-    将两个快照的差异导出为按文件分节的 Markdown 审阅文档。返回文件路径、统计及行尾变化或无差异状态。
+    将两个快照的差异导出为按文件分节的 Markdown 审阅文档。overwrite 为真时允许原子替换已有普通文件。
+    返回文件路径、统计及行尾变化或无差异状态。
     """
     if shutil.which("git") is None:
         raise FileNotFoundError("Git is required to export a Markdown review.")
@@ -370,6 +378,7 @@ def export_markdown_file(
         destination,
         title=title,
         eol_changes=analysis.eol_changes,
+        overwrite=overwrite,
     )
 
 
@@ -384,12 +393,12 @@ def main() -> None:
     parser.add_argument("proposed", type=Path, metavar="after", help="File or directory on the right")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--viewer", choices=VIEWER_ORDER, help="Select a viewer")
-    mode.add_argument("--patch-file", type=Path, metavar="PATH", help="Write a review patch to a new file")
+    mode.add_argument("--patch-file", type=Path, metavar="PATH", help="Write a review patch to a file")
     mode.add_argument(
         "--markdown-file",
         type=Path,
         metavar="PATH",
-        help="Write a per-file Markdown diff review to a new file",
+        help="Write a per-file Markdown diff review to a file",
     )
     parser.add_argument("--executable", type=Path, help="Path to the desktop viewer executable")
     parser.add_argument(
@@ -417,7 +426,12 @@ def main() -> None:
         "--output",
         type=Path,
         metavar="PATH",
-        help="Write the Pierre Diffs offline HTML report to a new file path",
+        help="Write the Pierre Diffs offline HTML report to a file path",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Allow overwriting an existing regular file at --output, --patch-file, or --markdown-file",
     )
     parser.add_argument(
         "--wait",
@@ -433,6 +447,9 @@ def main() -> None:
     args = parser.parse_args()
 
     # 校验模式与查看器专属参数的组合，避免静默忽略。
+    if args.overwrite and args.output is None and args.patch_file is None and args.markdown_file is None:
+        parser.error("--overwrite requires --output, --patch-file, or --markdown-file.")
+
     pierre_only_used = (
         args.language is not None or
         args.original_path is not None or
@@ -508,7 +525,7 @@ def main() -> None:
 
         # 导出补丁或 Markdown 审阅文档不需要查找或启动查看器。
         if args.patch_file is not None:
-            result = export_patch(before, proposed, args.patch_file)
+            result = export_patch(before, proposed, args.patch_file, overwrite=args.overwrite)
         elif args.markdown_file is not None:
             result = export_markdown_file(
                 before,
@@ -516,6 +533,7 @@ def main() -> None:
                 args.markdown_file,
                 title=args.title,
                 exact_eol=args.exact_eol,
+                overwrite=args.overwrite,
             )
         else:
             result = open_comparison(
@@ -530,6 +548,7 @@ def main() -> None:
                 require_pierre=pierre_only_used,
                 open_browser=not args.no_open,
                 output_path=args.output,
+                overwrite=args.overwrite,
                 wait=args.wait,
                 exact_eol=args.exact_eol,
                 on_launched=emit_result if args.wait else None,

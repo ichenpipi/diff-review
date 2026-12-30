@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
+import review_output
 from review_patch import (
     EolChange,
     GIT_UNESCAPE_MAP,
@@ -502,25 +503,24 @@ def export_markdown(
     title: str = "",
     *,
     eol_changes: Sequence[EolChange] = (),
+    overwrite: bool = False,
 ) -> dict:
     """
-    将 Git 补丁转换为 Markdown 审阅文档并独占写入目标路径。
+    将 Git 补丁转换为 Markdown 审阅文档并安全写入目标路径。
 
     :param patch: 非空 Git 补丁字节流
-    :param destination: 目标 Markdown 文件路径（必须尚不存在）
+    :param destination: 目标 Markdown 文件路径（默认必须尚不存在）
     :param title: 可选审阅标题
     :param eol_changes: 可选的行尾格式变化列表
+    :param overwrite: 为真时允许原子替换已有的普通文件
     :returns: 包含 status、markdown 路径、统计数字及可选行尾变化列表的字典
     """
     markdown_text, stats = render_markdown_review(patch, title=title, eol_changes=eol_changes)
-    destination = destination.expanduser().absolute()
-    output = destination.open("xb")
-    try:
-        with output:
-            output.write(markdown_text.encode("utf-8"))
-    except OSError:
-        destination.unlink(missing_ok=True)
-        raise
+    destination = review_output.write_output_file(
+        destination,
+        markdown_text.encode("utf-8"),
+        overwrite=overwrite,
+    )
     result: dict = {
         "status": "generated",
         "markdown": str(destination),
