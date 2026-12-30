@@ -96,21 +96,22 @@ def write_output_file(destination: Path, data: bytes, *, overwrite: bool = False
 
     # 先在同目录创建临时文件并完整写入，在 POSIX 平台恢复目标权限后再用 os.replace 原子替换。
     target_mode = _resolve_posix_target_mode(target_stat)
-    tmp_file = tempfile.NamedTemporaryFile(
-        dir=target.parent,
-        prefix=f".{target.name}.",
-        suffix=".tmp",
-        delete=False,
-    )
-    tmp_path = Path(tmp_file.name)
+    tmp_path: Path | None = None
     try:
-        with tmp_file:
+        with tempfile.NamedTemporaryFile(
+            dir=target.parent,
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp_file:
+            tmp_path = Path(tmp_file.name)
             tmp_file.write(data)
         if target_mode is not None:
             os.chmod(tmp_path, target_mode)
         os.replace(tmp_path, target)
     except BaseException:
-        _safe_unlink(tmp_path)
+        if tmp_path is not None:
+            _safe_unlink(tmp_path)
         raise
 
     return target

@@ -1177,18 +1177,17 @@ class DiffReviewScriptsTestCase(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "non-regular file"):
                 review_output.write_output_file(real_fifo, b"data", overwrite=True)
 
+        existing_stat = os.stat_result((stat.S_IFREG | 0o640, 0, 0, 1, 0, 0, 4, 0, 0, 0))
+        with patch.object(review_output.os, "name", "posix"):
+            self.assertEqual(review_output._resolve_posix_target_mode(existing_stat), 0o640)
+            with patch.object(review_output.os, "umask", side_effect=[0o027, 0o027]):
+                self.assertEqual(review_output._resolve_posix_target_mode(None), 0o640)
+
         posix_existing = self.workspace / "posix-existing.patch"
         posix_existing.write_bytes(b"old\n")
-        existing_stat = os.stat_result((stat.S_IFREG | 0o640, 0, 0, 1, 0, 0, 4, 0, 0, 0))
         chmod_calls: list[int] = []
-        with patch.object(review_output.os, "name", "posix"), patch.object(Path, "lstat", return_value=existing_stat), patch.object(review_output.os, "chmod", side_effect=lambda _p, mode: chmod_calls.append(mode)):
+        with patch.object(review_output, "_resolve_posix_target_mode", return_value=0o640), patch.object(review_output.os, "chmod", side_effect=lambda _p, mode: chmod_calls.append(mode)):
             review_output.write_output_file(posix_existing, b"new\n", overwrite=True)
-        self.assertEqual(chmod_calls, [0o640])
-
-        posix_fresh = self.workspace / "posix-fresh.patch"
-        chmod_calls.clear()
-        with patch.object(review_output.os, "name", "posix"), patch.object(review_output.os, "umask", side_effect=[0o027, 0o027]), patch.object(review_output.os, "chmod", side_effect=lambda _p, mode: chmod_calls.append(mode)):
-            review_output.write_output_file(posix_fresh, b"fresh\n", overwrite=True)
         self.assertEqual(chmod_calls, [0o640])
 
         if os.name != "nt":
